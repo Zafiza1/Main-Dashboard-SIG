@@ -22,30 +22,22 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure Git
         run: |
           git config user.name "GitHub Actions"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Configure Office Remote
-        env:
-          OFFICE_REPO_TOKEN: ${{ secrets.OFFICE_REPO_TOKEN }}
-        run: |
-          git remote add office \
-            "https://x-access-token:${OFFICE_REPO_TOKEN}@github.com/itechsig/Main-Dashboard-Portal-SIG.git"
-
-      - name: Synchronize All Branches and Tags
-        run: |
-          git push office \
-            'refs/heads/*:refs/heads/*' \
-            'refs/tags/*:refs/tags/*'
-
-
-      - name: Verify Office Repository Authentication
+      - name: Verify Office Token
         env:
           GH_TOKEN: ${{ secrets.OFFICE_REPO_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::OFFICE_REPO_TOKEN is missing"
+            exit 1
+          fi
+
           RESPONSE=$(curl -sS \
             -o /tmp/github-response.json \
             -w "%{http_code}" \
@@ -56,8 +48,27 @@ jobs:
           echo "GitHub API HTTP Status: $RESPONSE"
 
           if [ "$RESPONSE" != "200" ]; then
-            echo "::error::Cannot access office repository."
+            echo "::error::Token cannot access office repository"
             exit 1
           fi
 
           echo "Office repository authentication successful."
+
+      - name: Configure Office Remote
+        env:
+          OFFICE_REPO_TOKEN: ${{ secrets.OFFICE_REPO_TOKEN }}
+        run: |
+          git remote add office \
+            "https://x-access-token:${OFFICE_REPO_TOKEN}@github.com/itechsig/Main-Dashboard-Portal-SIG.git"
+
+      - name: Verify Git Authentication
+        run: |
+          git ls-remote office HEAD
+
+          echo "Git authentication successful."
+
+      - name: Synchronize All Branches and Tags
+        run: |
+          git push office \
+            'refs/heads/*:refs/heads/*' \
+            'refs/tags/*:refs/tags/*'
