@@ -40,3 +40,24 @@ jobs:
           git push office \
             'refs/heads/*:refs/heads/*' \
             'refs/tags/*:refs/tags/*'
+
+
+      - name: Verify Office Repository Authentication
+        env:
+          GH_TOKEN: ${{ secrets.OFFICE_REPO_TOKEN }}
+        run: |
+          RESPONSE=$(curl -sS \
+            -o /tmp/github-response.json \
+            -w "%{http_code}" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/itechsig/Main-Dashboard-Portal-SIG)
+
+          echo "GitHub API HTTP Status: $RESPONSE"
+
+          if [ "$RESPONSE" != "200" ]; then
+            echo "::error::Cannot access office repository."
+            exit 1
+          fi
+
+          echo "Office repository authentication successful."
