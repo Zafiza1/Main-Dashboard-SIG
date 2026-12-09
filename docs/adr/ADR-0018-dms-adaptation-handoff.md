@@ -50,5 +50,21 @@ DMS (Laravel 13 + React 19 + PostgreSQL 16 + Sanctum) saat ini single-tenant den
 - [ ] Koordinator: buka change entry di repo DMS yang merujuk tabel D-xx (di luar izin system-architect).
 - [ ] product-analyst: peta role lama → 4 role standar (OQ-D2).
 
+## Revisi v0.2 (BE-14; penyesuaian kontrak)
+- **Penyesuaian D-05/D-02/D-03**: penerima event memverifikasi `EBP-Audience` dan tanda tangan kanonik delapan baris (API-SPEC §7.2, vektor V1–V13), menyimpan versi per **`(stream, kunci)`** (empat stream), menolak permintaan ber-query, dan memuat ulang JWKS lewat `EBP-Jwks-Version`; klien ESLP memeriksa `iss`, `alg=EdDSA`, `state` ≥ 22 karakter; `jti` disimpan sampai `exp`; toleransi jam ±300 detik dan peringatan lokal bila `serverNow` selisih > 60 detik.
+- **Sekuens dan penerimaan** (tiap D-xx diuji pada pintu integrasi; pemilik = pemilik DMS kecuali disebut):
+| ID | Urutan | Uji penerimaan | Prasyarat |
+|---|---|---|---|
+| D-01 | 1 | Suite lintas tenant lulus; RLS meta-test | — |
+| D-12, D-10 | 2 | `ebp:system:register` lulus uji onboarding (ping, catalog bertanda tangan, event uji) | fixture + sistem dummy |
+| D-06 | 3 | Katalog valid dengan `super_admin`; hint | D-12 |
+| D-05 | 3 | V1–V13 + urutan terbalik/duplikat/resync | **fixture penandatanganan** |
+| D-02, D-04 | 4 | ESLP E2E; kode dipakai ulang ditolak; jti ulang ditolak | D-05; sistem dummy |
+| D-03 | 5 | Sesi ditolak bila cek > 45 d; role/epoch berubah ≤ 60 d | **T-S5-01 dan T-S5-02 diputuskan** |
+| D-07, D-08 | 5 | Fitur pengguna dihapus; hanya baca (24 j basi, 5 m pull) | D-05 |
+| D-09, D-11 | 6 | Pemisahan token Driver; audit integrasi | — |
+| D-13 | 7 | Contract test konsumen di CI DMS | **D-13 diblokir sampai fixture dan sistem dummy ada** |
+- **UX/ops DMS**: saat EBP tak terjangkau, DMS menampilkan "Layanan tidak dapat diverifikasi saat ini" dan tidak membuat sesi; job per tenant memakai konteks RLS; login untuk akun `account_disabled`/`needs_review` ditolak dengan pesan UI-UX S15.
+
 ## Compliance / Verification
 - Gate integrasi: suite kontrak lulus di EBP (penyedia) dan DMS (konsumen); uji lintas tenant DMS; uji E2E stopwatch.

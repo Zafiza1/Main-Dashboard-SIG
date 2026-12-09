@@ -41,5 +41,13 @@ Login, reset, pendaftaran, verifikasi dari sistem, dan API integrasi dibatasi pe
 ### Follow-up Actions
 - [ ] backend-engineer: middleware limiter dan tabel; uji otomatis tiap ambang.
 
+## Revisi v0.2 (SEC-4, SEC-15, BE-8; menggantikan butir "Risiko dikenal" dan ambang `auth:account`)
+- **Kunci jeda keras**: `(akun, IP, cookie perangkat)` dengan IP = IPv4 **/32** atau IPv6 **/64**; cookie perangkat = `__Host-ebp_dev` acak 128 bit (HttpOnly, 1 tahun) yang dikeluarkan setelah login berhasil ("perangkat tepercaya"). Jeda bertahap (30 d → maks 15 m) diterapkan **hanya** pada kombinasi itu; perangkat tepercaya yang sudah dikenal akun **tidak** dikenai jeda dari kegagalan pihak lain.
+- **Ambang tingkat akun** (mis. > 30 gagal/15 mnt dari semua sumber) **tidak pernah menolak** login; hanya memicu **step-up**: tantangan PoW (ADR-0011) dan/atau verifikasi tautan email ke pemilik akun. Jalur **reset password lewat email** tidak terkena jeda (pemilik dapat selalu masuk kembali).
+- Peringatan email ke pemilik akun tetap (≥ 5 gagal/15 mnt, maks 1/jam), dan log akun menampilkan login gagal dengan waktu dan IP (FR-044) — sehingga serangan pelambatan terlihat.
+- **SEC-15**: semua limiter IP memakai /64 untuk IPv6.
+- **BE-8**: penghitung dan audit gagal ditulis di **koneksi otonom** (ADR-0003 Revisi v0.2) agar tidak ikut rollback.
+- Risiko T-S5-07 menurun: penyerang tak dapat memperlambat korban dari IP/perangkat lain; residual: jeda pada IP bersama pelaku yang sama.
+
 ## Compliance / Verification
 - Uji otomatis: percobaan ke-6 ditunda; penghitung portal dan ESLP berbagi; akun tak dikenal vs dikenal identik (status, isi, waktu terukur dalam toleransi); jeda tidak permanen.

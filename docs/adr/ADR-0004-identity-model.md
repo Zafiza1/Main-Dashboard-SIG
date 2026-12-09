@@ -45,5 +45,10 @@ Aturan:
 ### Follow-up Actions
 - [ ] database-engineer: skema dan indeks (S6); uji bahwa `ebp_app_tenant` tidak dapat `SELECT` dari `accounts`.
 
+## Revisi v0.2
+- SEC-8: spesifikasi view `v_tenant_members` (kolom tepat, `security_barrier`, filter GUC) dan fungsi `fn_is_active_member` ada di [ADR-0003 Revisi v0.2](ADR-0003-tenant-isolation.md).
+- Status akun bertambah: `recovery_cooling` (masa tunggu pemulihan OD-8, ADR-0012) selain `active`, `disabled`, `recovery_pending`. Hitungan "Super Admin aktif" (`LAST_SUPER_ADMIN`) menghitung **keanggotaan aktif milik akun dengan status `active`**; akun `disabled`/`recovery_*` tidak dihitung sebagai Super Admin aktif untuk pemeriksaan penghapusan/pencabutan oleh Super Admin lain (tetapi penonaktifan oleh Operator tetap diizinkan, FR-045).
+- Akun pembeli baru dibuat **tanpa password** dengan status `pending_activation`.
+
 ## Compliance / Verification
 - Uji: akun di dua tenant; Super Admin A tidak dapat mengambil data tenant B atau melihat bahwa email terdaftar di B; reaktivasi mencocokkan `account_id`.

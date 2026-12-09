@@ -50,5 +50,11 @@ Sanctum tidak dipasang: Portal/Operator memakai sesi cookie sisi-server dengan C
 - [ ] Kunci versi saat scaffold (S6/S8); tinjau lisensi setiap dependensi baru (`composer`/`npm` license check di CI).
 - [ ] Tambah `qrcode` ke `package.json` hanya bila S11 dibangun; verifikasi lisensi MIT.
 
+## Revisi v0.2 (review S5; menggantikan baris yang bertentangan di atas)
+- **FE-6 — inventaris dependensi frontend**: Main_Dashboard saat ini memakai `framer-motion` dan `lucide-react` (selain three/R3F/drei). Keputusan: `lucide-react` **dipertahankan** dengan impor ikon bernama (tree-shaken; dicek `size-limit`); `framer-motion` **dipensiunkan** bila hanya dipakai untuk transisi sederhana (diganti CSS; hormati `prefers-reduced-motion`) — dievaluasi di S8 terhadap anggaran bundel; bila tetap dibutuhkan hanya di chunk Beranda. **`zod` dihapus** dari daftar (validasi klien hanya panjang & kecocokan password, UI-UX §3.0.5; server otoritatif; `react-hook-form` cukup dengan aturan bawaan).
+- **QR (S11)**: bandingkan pustaka dengan ukuran gzip sebelum memilih (kandidat `qrcode`, `qr-creator`, `uqr`); pilih yang terkecil berlisensi MIT/ISC; dimuat lazy hanya di S11.
+- **Hosting**: Google Cloud satu VM (ADR-0019) menggantikan asumsi "server perusahaan/zero-cost permanen"; biaya mengikuti approval Cost terpisah. Seluruh komponen perangkat lunak tetap OSS gratis.
+- **Email**: Gmail SMTP pilot (ADR-0010).
+
 ## Compliance / Verification
 - CI: `composer audit`, `npm audit`, pemeriksaan lisensi dependensi, `deptrac`; tidak ada paket/jasa berbayar (review S5/S8, NFR-019).

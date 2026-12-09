@@ -36,5 +36,10 @@ Invarian: **slot terpakai ≤ total slot**, **tenant punya ≥ 1 Super Admin por
 ### Follow-up Actions
 - [ ] qa-engineer: uji konkurensi PRD NFR-013 menggunakan proses paralel nyata (bukan loop berurutan).
 
+## Revisi v0.2 (BE-5, BE-6; menggantikan "Urutan kunci global: orders → tenants")
+- **Urutan kunci tunggal: `tenants` dahulu, lalu `orders`** untuk semua jalur (O-15 konfirmasi, C-10/C-11 pesanan tenant). Konfirmasi pesanan lisensi baru (tenant belum ada): kunci baris `orders` saja, tenant dibuat di dalam transaksi yang sama (tak ada konflik karena tenant belum ada). Pesanan yang menyasar tenant ada: **mengambil `tenants` terlebih dahulu** (O-15 menemukan `tenant_id` dari pesanan dengan pembacaan tanpa kunci → kunci tenant → kunci order → periksa ulang status).
+- Urutan lengkap bila beberapa objek: `tenants` (tenantId **menaik** untuk operasi multi-tenant seperti pemulihan akun) → `orders` → `memberships` (id menaik) → `accounts` (id menaik) → `audit_chain_heads` (urutan stream tetap: tenant, account, operator). Uji deadlock mengacak urutan operasi.
+- **BE-6 (a)**: indeks unik parsial `status='pending'` tidak mengenal kedaluwarsa waktu; sebelum menyisipkan undangan/aktivasi ulang, transaksi **menyapu** baris `pending` milik email itu yang `expires_at <= clock_timestamp()` menjadi `expired` (di bawah kunci tenant). (b) **Peran aktor diperiksa ulang setelah kunci** (Super Admin yang dicabut bersamaan tidak boleh lolos). (c) Pesanan tambahan tertunda dikedaluwarsakan dalam transaksi konfirmasi perpanjangan (ADR-0014).
+
 ## Compliance / Verification
 - Uji N=20 permintaan paralel untuk: slot terakhir, saling cabut Super Admin, dua konfirmasi, aktifkan kembali vs undang; hasil: tepat satu berhasil, invarian terjaga; uji deadlock (urutan kunci) di CI.

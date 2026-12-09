@@ -58,5 +58,10 @@ Main_Dashboard dipindah ke `apps/portal` (komponen `universe/*` dipertahankan; `
 - [ ] frontend-engineer: skeleton monorepo; uji "chunk 3D hanya di Beranda".
 - [ ] devops-engineer: nginx per host, sertifikat (ADR di ARCHITECTURE §9).
 
+## Revisi v0.2 (FE-7, FE-8, FE-3)
+- **FE-7 — anggaran**: angka UI-UX §6 diukur pada **grafik impor awal penuh per rute** (entry + semua chunk sinkron + CSS + font kritis), bukan hanya entry; dihitung `size-limit` per rute. Impor drei **bernama** (tanpa `import * as`), mis. `{ OrbitControls, Stars, Sparkles, PerformanceMonitor }`. Angka chunk 3D ≤ 300 KB **bersifat sementara** sampai pengukuran S8/S9; angka 150/250 KB tetap batas CI, dengan prosedur perubahan lewat ADR bila terbukti tak realistis.
+- **FE-8 — CSP untuk R3F/drei**: R3F/drei dan HTML overlay (`<Html>`) menyetel atribut `style` inline. CSP: `default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. `style-src-attr 'unsafe-inline'` hanya mengizinkan **atribut** style (bukan elemen `<style>`/skrip) dan dibatasi pada host Portal; host Operator tanpa itu (`style-src-attr 'none'`). Uji CSP otomatis (Playwright) pada rute Beranda memastikan tidak ada pelanggaran di konsol.
+- **FE-3 — worker PoW**: `blob:` **dihapus** dari `worker-src`; worker PoW berupa **berkas statis** di `'self'` (`/assets/pow-worker.[hash].js`).
+
 ## Compliance / Verification
 - CI: `size-limit` untuk tiap rute; uji grafik impor; uji E2E sesi Operator di Portal → 403 dan sebaliknya; pemindai header (CSP/HSTS) pada tiap host.

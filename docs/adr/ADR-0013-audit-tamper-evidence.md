@@ -40,5 +40,11 @@ Audit harus append-only, tamper-evident (hash chain atau setara), retensi ≥ 5 
 - [ ] database-engineer: skema, trigger, fungsi redaksi (S6).
 - [ ] devops-engineer: lokasi penyimpanan segel terpisah (zero-cost: volume/host kedua atau MinIO).
 
+## Revisi v0.2 (SEC-12, OPS-2)
+- **SEC-12**: `audit_chain_heads` dan tabel entri **tidak dapat ditulis langsung** oleh peran aplikasi; satu-satunya jalur adalah fungsi `SECURITY DEFINER audit_append(stream, metadata, payload)` (pemilik `ebp_migrator`) yang mengunci kepala, menghitung hash, menyisipkan entri + muatan, dan memperbarui kepala secara atomik; peran aplikasi hanya `EXECUTE` fungsi itu dan `SELECT` pada entri yang diizinkan RLS.
+- **Segel membawa** `(stream, last_seq, last_hash)` per aliran yang berubah (bukan hanya digest gabungan) sehingga satu aliran dapat diverifikasi sendiri dan penghapusan ekor terdeteksi (`last_seq` turun).
+- **`payload_digest` tidak lagi SHA-256 polos**: `HMAC-SHA256(kunci_digest, salt_entri ‖ canonical(payload))` dengan **salt per entri** disimpan bersama metadata (di luar `audit_payloads`); redaksi retensi menghapus muatan tetapi digest tetap memverifikasi rantai, dan payload bernilai rendah-entropi (mis. nama) tidak dapat dibongkar lewat tebakan digest.
+- **OPS-2**: segel diekspor ke bucket `audit-seals` terpisah (retention terkunci, akun write-only); penanda tangan di kontainer/UID terpisah; cakupan perlindungan dinyatakan jujur di ADR-0020 §4.
+
 ## Compliance / Verification
 - Uji integritas NFR-007: ubah satu baris langsung di DB → `audit:verify` gagal; hapus baris tengah → gagal; segel tidak cocok → peringatan; redaksi muatan → verifikasi tetap lulus.

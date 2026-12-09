@@ -36,5 +36,14 @@ Email transaksional: ringkasan pesanan, aktivasi, undangan, reset, pengingat 30/
 - [ ] **Pertanyaan ke pemilik**: apakah ada SMTP/relay perusahaan dan domain pengirim? (jawaban menentukan Option 1 vs 2).
 - [ ] devops-engineer: SPF/DKIM/DMARC dan uji penerimaan.
 
+## Revisi v0.2 — keputusan pemilik OD-3: Gmail pribadi lewat SMTP + App Password (pilot) (OPS-6)
+**Menggantikan** "Decision" di atas untuk masa pilot (default SMTP perusahaan menjadi target pasca-pilot).
+- **Konfigurasi**: `smtp.gmail.com:587` STARTTLS; akun Gmail milik pemilik dengan 2-Step Verification dan **App Password**. Kredensial hanya di rahasia **`MAIL_PASSWORD`** (Secret Manager → env kontainer `worker-mail`); **nilai sebenarnya tidak pernah ditulis di berkas repo atau dokumen mana pun**; `MAIL_USERNAME`/`MAIL_FROM_ADDRESS` juga dari env. Saran: akun Gmail **khusus pilot** (bukan kotak surat utama pemilik) agar paparan data dan salinan "Terkirim" terisolasi.
+- **Batas pengiriman**: Gmail membatasi jumlah penerima per hari untuk akun pribadi (angka resmi dalam urutan **±500 penerima/hari**; verifikasi pada dokumentasi Google saat go-live) dan dapat menangguhkan akun yang terlihat massal. Antrian `mail` memberi **batas global per hari** di bawah ambang (konfigurasi, bawaan 400) dan metrik sisa kuota; pengiriman melebihi batas **ditunda** ke hari berikutnya dengan peringatan Admin teknis. Volume pilot (2 tenant) jauh di bawah batas.
+- **Risiko deliverabilitas/merek**: pengirim tampil sebagai alamat Gmail (bukan domain perusahaan), SPF/DKIM/DMARC milik `gmail.com` (NFR-018 "SPF/DKIM" terpenuhi secara teknis oleh Google tetapi **tanpa kontrol domain sendiri**; dicatat sebagai temuan T-S5-12); Gmail menulis ulang `From` bila berbeda dari akun; email transaksional dapat masuk spam; ada salinan di folder **Terkirim** yang memuat tautan bertoken (tautan sekali pakai dan berumur pendek 60 menit/72 jam, lihat ADR-0012; folder dibersihkan berkala; akun 2FA).
+- **Privasi (UU PDP)**: data pribadi (nama, email, nama perusahaan) transit/tersimpan di layanan konsumen Google; diterima pada pilot, dicatat di inventaris data S7.
+- **Rencana pindah** ke domain perusahaan: (1) siapkan subdomain/alamat `no-reply@<domain perusahaan>`; (2) relay SMTP perusahaan atau Postfix + SPF/DKIM/DMARC (opsi lama ADR ini); (3) ganti `MAIL_*` di Secret Manager, uji di staging, ubah `From`; (4) tanpa perubahan kode (transport `smtp` Laravel). Pemicu pindah: sebelum tenant produksi pertama berbayar atau bila kuota/deliverabilitas bermasalah.
+- **Cadangan (OPS-6)**: peralihan ke SMTP lain adalah **penggantian env manual** (belum teruji sampai uji staging); relay pihak ketiga hanya dengan approval terpisah (OD-3). Port 25 keluar GCP diblokir tetapi 587 tidak terpengaruh (ADR-0019).
+
 ## Compliance / Verification
 - Uji integrasi dengan SMTP tangkap (MailHog/Mailpit) pada CI; uji batas per penerima; ukur ≤ 2 menit pada staging.

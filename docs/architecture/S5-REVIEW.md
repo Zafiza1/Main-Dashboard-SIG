@@ -100,3 +100,71 @@ No FR lacks an endpoint (backend). All UI-UX §3.0.6 assumptions resolved (front
 | OD-7 | Non-SMTP alert channel (self-hosted ntfy, or Telegram) |
 | OD-8 | Operator recovery hardening (changes approved FR-045) |
 | OD-9 | Container registry & who holds deploy access |
+
+Status OD (v0.2): **semua diputuskan pemilik** — OD-1 sslip.io+IP statis; OD-2 Google Cloud; OD-3 Gmail SMTP App Password (pilot); OD-4 diterima (best-effort); OD-5 escrow kertas offline; OD-6 HIBP disetujui; OD-7 peringatan email saja; OD-8 pemulihan diperkeras disetujui (→ PRD change entry FR-045, T-S5-11); OD-9 pemilik memegang deploy, GHCR/Artifact Registry; OD-10 (tambahan) lanjut GCP berbayar dengan approval Cost sebelum trial berakhir. Rincian: [APR-0005](../approvals/APR-0005.md).
+
+## 4. Resolusi v0.2 (ARCHITECTURE v0.2, ADR-0001..0020, API-SPEC v0.2.0)
+Kolom: ID → **Selesai** (berkas/bagian) atau **Menunggu** (OD/pihak). Tidak ada OD yang masih menunggu keputusan pemilik; "Menunggu" tersisa hanya untuk tindak lanjut pihak lain.
+
+| ID | Status | Berkas / bagian |
+|---|---|---|
+| SEC-1 | Selesai | ADR-0003 Revisi v0.2 (peran `ebp_worker`/`ebp_integration`, `provision_order()` definer, pool FPM integrasi); ADR-0019 topologi |
+| SEC-2 | Selesai (OD-8 disetujui) — **Menunggu PRD change entry FR-045** | ADR-0012 Revisi v0.2; API-SPEC O-21/O-23/O-24/P-16; ARCHITECTURE §13 T-S5-11 |
+| SEC-3 | Selesai | ARCHITECTURE §6.4; ADR-0008 Revisi v0.2 |
+| SEC-4 | Selesai | ADR-0017 Revisi v0.2; ARCHITECTURE T-S5-07 |
+| SEC-5 | Selesai | API-SPEC §7.2 (`EBP-Audience`, urutan verifikasi, V4/V5/V12) |
+| SEC-6 | Selesai | ADR-0020 §3 (`ebp_backup` BYPASSRLS, rekonsiliasi baris, restore = produksi); ARCHITECTURE §9 |
+| SEC-7 | Selesai | ADR-0012 Revisi v0.2 (argon2 dummy, uji timing) |
+| SEC-8 | Selesai | ADR-0003 Revisi v0.2 (`v_tenant_members`, `fn_is_active_member`); ADR-0004 Revisi v0.2 |
+| SEC-9 | Selesai | API-SPEC §2 Idempotensi (prinsipal, tenant, rute) |
+| SEC-10 | Selesai | API-SPEC §7.3 (`state` ≥ 22, `iss`/`alg`), §7.4 (ember terpisah, timeout 5 d, `unknown`) |
+| SEC-11 | Selesai | API-SPEC §7.2 (`jwksVersion`, `EBP-Jwks-Version`, `max-age` 900, pencabutan darurat); ADR-0020 §5 |
+| SEC-12 | Selesai | ADR-0013 Revisi v0.2 (`audit_append()`, segel `(stream, seq, hash)`, digest HMAC bergaram) |
+| SEC-13 | Selesai | ADR-0007 Revisi v0.2 (guard SSRF); ADR-0008 Revisi v0.2; API-SPEC §7.6 |
+| SEC-14 | Selesai | ADR-0012 Revisi v0.2; ADR-0020 §1 (`TOTP_ENC_KEY`+`key_id`, UID terpisah) |
+| SEC-15 | Selesai | ADR-0011/ADR-0017 Revisi v0.2 (/64, email tanpa teks bebas); API-SPEC P-05, §9 |
+| SEC-16 | Selesai | API-SPEC P-06 (`code` = tanda anti-phishing) |
+| SEC-17 | Selesai | API-SPEC §3.1 (Origin pada `tx`), O-21 (30/jam, audit) |
+| SEC-18 | Selesai (OD-6 disetujui) | ADR-0012 Revisi v0.2; APR-0005 |
+| BE-1 | Selesai | API-SPEC §7.7 (empat stream/counter, status lengkap, himpunan resync); ADR-0007 Revisi v0.2 |
+| BE-2 | Selesai (fixture: **menunggu pembangkitan di S6**, prasyarat pembekuan) | API-SPEC §7.2 (kanonikalisasi 8 baris, V1–V13, kunci uji RFC 8032), §7.9 |
+| BE-3 | Selesai | API-SPEC §4 (`details` objek), §4.1 (galat integrasi), §7.4 (tidak pernah 404 per pasangan), §7.5 |
+| BE-4 | Selesai | ADR-0003 Revisi v0.2 (pemetaan endpoint → fungsi/peran, kebijakan outbox null-tenant) |
+| BE-5 | Selesai | ADR-0016 Revisi v0.2 (tenants→orders; urutan lengkap) |
+| BE-6 | Selesai | ADR-0016/ADR-0014 Revisi v0.2 (sapuan kedaluwarsa, cek ulang peran, expire pesanan tambahan dalam konfirmasi perpanjangan) |
+| BE-7 | Selesai | ADR-0007 Revisi v0.2 (poller+lease, klaim `SKIP LOCKED NOT EXISTS`, head-of-line, `Retry-After`, LISTEN/NOTIFY syarat) |
+| BE-8 | Selesai | ADR-0003/ADR-0017 Revisi v0.2 (koneksi otonom) |
+| BE-9 | Selesai | ADR-0014 Revisi v0.2 (`clock_timestamp()`, `total_days`) |
+| BE-10 | Selesai | API-SPEC §2 Idempotensi (publik, kunci hilang, in-flight, urutan vs PoW); C-15/C-16 ✱ |
+| BE-11 | Selesai | API-SPEC §2 (tabel batas field, 413/415, CSRF dikecualikan), efek konfirmasi per jenis (§6) |
+| BE-12 | Selesai | ARCHITECTURE §6.2 (koreksi siklus via port/event, SharedKernel) |
+| BE-13 | Selesai | API-SPEC §7.5 (`systems` hanya sistem pemanggil), §7.6 (keaslian katalog), §7.9 (uji onboarding), §7.4 (kapasitas) |
+| BE-14 | Selesai | ADR-0018 Revisi v0.2 (sekuens, penerimaan, prasyarat T-S5-01/02) |
+| FE-1 | Selesai | API-SPEC §3.1 (XSRF segar pada L-01 dan endpoint sesi) |
+| FE-2 | Selesai | ADR-0011 Revisi v0.2; API-SPEC P-05 |
+| FE-3 | Selesai (angka p95 diverifikasi di S9) | ADR-0011/ADR-0009 Revisi v0.2 |
+| FE-4 | Selesai | API-SPEC skema `MemberSummary`, `Invitation` (`rowVersion`) |
+| FE-5 | Selesai | API-SPEC L-02/L-03 |
+| FE-6 | Selesai | ADR-0001 Revisi v0.2; ARCHITECTURE §5 |
+| FE-7 | Selesai | ADR-0009 Revisi v0.2 |
+| FE-8 | Selesai | ADR-0009 Revisi v0.2 (CSP `style-src-attr`) |
+| FE-9 | Selesai | API-SPEC L-01 (`color`, `icon`); S11 di dalam `tx` |
+| FE-10 | Selesai | API-SPEC §4.1 (pemetaan klien), `ORDER_EXPIRED.details.reason` |
+| FE-11 | Selesai | API-SPEC §2 Idempotensi sebelum konsumsi PoW |
+| FE-12 | Selesai | API-SPEC katalog `action`; P-01 `auditActions`; P-01 di host Operator |
+| OPS-1 | Selesai; **OD-4 diterima** | ADR-0019 §Ketersediaan; ARCHITECTURE §10.2, T-S5-06 |
+| OPS-2 | Selesai | ADR-0013/ADR-0020 §4; ARCHITECTURE §9 |
+| OPS-3 | Selesai (OD-5: kertas) | ADR-0020 §2 |
+| OPS-4 | Selesai (OD-2: bucket GCS) | ADR-0020 §3; ARCHITECTURE §9 |
+| OPS-5 | Selesai (OD-7: email saja, risiko diterima) | ARCHITECTURE §10.3, R-14 |
+| OPS-6 | Selesai (OD-3: Gmail) | ADR-0010 Revisi v0.2 |
+| OPS-7 | Selesai | ADR-0007 Revisi v0.2 |
+| OPS-8 | Selesai (OD-9) | ADR-0019 runbook; ARCHITECTURE §9 |
+| OPS-9 | Selesai | ADR-0019 §Staging; ARCHITECTURE §9 |
+| OPS-10 | Selesai (OD-1: Caddy + sslip.io) | ADR-0019 §Domain/TLS |
+| T-S5-06 | Selesai (hitungan dikoreksi; OD-4 diterima) | ARCHITECTURE §13 |
+| T-S5-07 | Selesai (dimitigasi SEC-4) | ARCHITECTURE §13, ADR-0017 |
+| T-S5-09 | Selesai | ARCHITECTURE §13 (SOP identitas ke S7; kontak Operator = konfigurasi) |
+| T-S5-01..05, 08, 10 | Menunggu product-analyst | ARCHITECTURE §13 (tidak dicakup reviewer) |
+| T-S5-11..13 (baru) | Menunggu product-analyst | ARCHITECTURE §13 (FR-045 change entry; NFR-018/019 pilot; peringatan senasib) |
+| Pembekuan §7 | **Menunggu** fixture penandatanganan dibangkitkan dan lulus V1–V13 pada dua implementasi independen (backend-engineer + security-engineer), review konsumen | API-SPEC §7.2/§7.9; APR-0005 Conditions |

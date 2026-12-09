@@ -36,5 +36,9 @@ Semua tanggal/batas dihitung dalam WIB (Asia/Jakarta, UTC+7, **tanpa DST**) wala
 ### Follow-up Actions
 - [ ] qa-engineer: uji batas 16:59 UTC / 00:00 WIB, kabisat, prorata, kedaluwarsa tepat di batas.
 
+## Revisi v0.2 (BE-9, BE-6)
+- **BE-9**: keputusan kedaluwarsa/slot memakai **`clock_timestamp()` dibaca setelah kunci tenant diperoleh** (bukan `now()` awal transaksi, yang beku pada `BEGIN`). `total_days = ends_on − starts_on + 1` (inklusif; 365/366) dan `remaining = ends_on − tanggal_pengajuan + 1`.
+- **BE-6**: pesanan tambahan tertunda dikedaluwarsakan **di dalam transaksi konfirmasi perpanjangan** (PRD §7.0; status `expired`, `details.reason=superseded_by_renewal`), bukan menunggu job; sapuan kedaluwarsa undangan/aktivasi ulang (lihat ADR-0016) memakai stempel yang sama.
+
 ## Compliance / Verification
 - Suite uji domain dengan jam terkendali untuk seluruh skenario PRD §9 FR-004…FR-012, FR-016, FR-035; uji server dengan `TZ=UTC` dan `TZ=Asia/Jakarta` menghasilkan hasil sama.

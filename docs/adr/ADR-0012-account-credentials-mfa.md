@@ -42,5 +42,24 @@ Password min. 12 karakter, ditolak bila bocor, hash adaptif (NFR-002). MFA TOTP 
 ### Follow-up Actions
 - [ ] security-engineer: tinjau parameter dan uji waktu-seragam respons token; SOP verifikasi identitas Operator (S7).
 
+## Revisi v0.2 (SEC-2, SEC-7, SEC-14, SEC-18)
+### Pemulihan akun/MFA oleh Operator — **diperkeras; keputusan pemilik OD-8: DISETUJUI** (mengubah FR-045 → butuh PRD change entry, ARCHITECTURE §13 T-S5-11)
+Menggantikan butir "Pemulihan oleh Operator (FR-045)" di atas:
+1. **Pemrakarsa** (Operator) memverifikasi identitas di luar aplikasi (SOP S7), mengisi `identityVerified` + catatan; status `recovery_cooling`.
+2. **Password lama langsung tidak berlaku** dan semua sesi dihapus (epoch++); akun tidak dapat login selama proses.
+3. **Tautan pengaturan password hanya dikirim ke kotak surat yang terdaftar di akun** — Operator tidak pernah mengetik atau mengubah alamat tujuan; tidak ada kata sandi sementara.
+4. **Masa tunggu ≥ 24 jam** sejak persetujuan lengkap sebelum tautan dikirim.
+5. **Pemberitahuan + tautan batalkan** (P-16) ke alamat terdaftar **dan semua Super Admin** di semua tenant akun itu pada saat dimulai dan saat tautan dikirim; pembatalan menghentikan proses.
+6. **Operator kedua** (berbeda) wajib menyetujui bila akun adalah Super Admin di ≥ 1 tenant (`requiresSecondApproval`); masa tunggu 24 jam dimulai setelah persetujuan kedua.
+7. Pemakaian tautan: ganti password (cek bocor) → bila `recoverMfa`, rahasia TOTP + kode pemulihan sudah dihapus → sesi terbatas daftar ulang MFA; akun `active` kembali.
+8. Semua langkah diaudit di audit Operator dan audit tenant terkait (dua Operator tercatat). Kegagalan SMTP tidak mengubah alamat; Operator dapat memicu ulang pengiriman ke alamat terdaftar yang sama.
+Trade-off: pemilik akun yang kehilangan akses ke kotak suratnya tidak dapat dipulihkan lewat jalur ini (butuh pembaruan email lewat Admin teknis di luar aplikasi — di luar M1); pemulihan lebih lambat (≥ 24 jam) — ditebus keamanan terhadap rekayasa sosial Operator.
+### Password dan timing (SEC-7)
+Untuk email tak dikenal, login tetap menjalankan **verifikasi argon2id dummy** terhadap hash tetap (parameter identik, biaya konstan); respons dan waktu seragam. Uji timing otomatis: selisih median dikenal vs tak dikenal < batas toleransi (mis. 10%).
+### Kunci (SEC-14)
+Rahasia TOTP dienkripsi dengan **kunci khusus `TOTP_ENC_KEY` + `key_id`** (bukan `APP_KEY`), dapat dirotasi; kunci penandatangan dan audit di UID/kontainer terpisah (ADR-0020).
+### HIBP (SEC-18, OD-6: **DISETUJUI**)
+API range HIBP diizinkan: panggilan **dari server** (bukan browser), hanya prefiks 5 heks SHA-1, header `Add-Padding: true`, timeout 2 detik, cadangan daftar lokal, **tidak pernah mencatat** prefiks atau password di log; dicatat di inventaris ketergantungan eksternal (APR-0005).
+
 ## Compliance / Verification
 - Uji: 11 vs 12 karakter; password bocor ditolak; token dipakai ulang/kedaluwarsa tepat di batas; kode TOTP replay ditolak; kode pemulihan sekali pakai; MFA tak dapat dilewati di login sistem (ADR-0005).

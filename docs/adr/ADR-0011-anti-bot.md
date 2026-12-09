@@ -40,5 +40,10 @@ Implementasi: pustaka PHP ALTCHA (MIT) atau implementasi sendiri (~100 baris, `h
 ### Follow-up Actions
 - [ ] qa-engineer: uji aksesibilitas widget PoW dengan NVDA (S9).
 
+## Revisi v0.2 (FE-2, FE-3, SEC-15)
+- **FE-2**: waktu terbit (`issuedAt`) berada **di dalam payload tantangan yang ditandatangani HMAC**; field `challengeIssuedAt` dari klien dihapus dari P-05 (klien tidak dapat memalsukan "waktu minimum"). Server membaca `issuedAt` dari tantangan terverifikasi.
+- **FE-3 — PoW**: `maxNumber` **dibatasi** (bawaan kesulitan ≈ 50.000–200.000 hash; naik bertahap per tingkat risiko, batas atas keras 2.000.000); target **p95 ≤ 3 detik pada CPU 6× throttle** (diverifikasi S9); SHA-256 **sinkron di JS/WASM dalam worker** (tanpa ketergantungan `crypto.subtle` yang mensyaratkan konteks aman/async); tantangan diambil **saat interaksi pertama** dengan form (fokus ke field pertama) dan **diperbarui otomatis** sebelum kedaluwarsa (5 menit); teks status "Memverifikasi…" tampil bila > 2 detik; worker sebagai berkas statis `'self'`; kesulitan **tidak** dinaikkan berdasarkan IP tunggal yang dipakai bersama (NAT kantor): penaikan memakai laju global/subnet agregat + sinyal perilaku, bukan hitungan per IP saja.
+- **SEC-15**: batas laju IPv6 memakai **/64**; email ringkasan pesanan tidak memuat teks bebas dari pembeli di subjek, dan di badan hanya sebagai teks ter-escape dengan panjang dibatasi.
+
 ## Compliance / Verification
 - Uji otomatis: tanpa solusi → 400; solusi dipakai dua kali → 400; honeypot terisi → ditolak diam-diam; laju 6 pesanan/jam/IP → 429; 4 pesanan/hari/email → 429.

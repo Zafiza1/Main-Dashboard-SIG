@@ -68,5 +68,34 @@ EBP tidak menentukan internal sistem, tetapi mewajibkan hasil isolasi yang sama.
 - [ ] database-engineer: skema S6 (policy, view `v_tenant_members`, fungsi login `SECURITY DEFINER`).
 - [ ] security-engineer: tinjau daftar grant per peran dan jalur `ProvisioningService`.
 
+## Revisi v0.2 (review S5: SEC-1, SEC-8, BE-4, BE-8; **menggantikan** tabel "Empat peran DB" di atas bila bertentangan)
+### Peran DB (SEC-1)
+`ebp_app_system` **dipecah**:
+| Peran | Dipakai oleh | Hak |
+|---|---|---|
+| `ebp_worker` | **Hanya proses non-HTTP** (worker outbox/mail/default, scheduler, CLI) | Seperti rancangan v0.1 untuk pekerjaan latar; tidak pernah dipakai oleh PHP-FPM yang menerima request internet. Pekerjaan per tenant menyetel `app.tenant_id` |
+| `ebp_integration` | **Pool PHP-FPM `integration` terpisah** (UID berbeda; hanya rahasia kunci penandatangan + sandi peran ini) | **SELECT saja** pada **view** terfilter oleh `app.system_id` (di-set dari kunci mesin) — mis. `v_sys_assignments`, `v_sys_license_status`, `v_sys_session_check`; INSERT/UPDATE hanya pada `authorization_codes` (penandaan terpakai), `system_login_transactions`, `outbox_events` lewat fungsi `SECURITY DEFINER` sempit |
+| `ebp_app_tenant`, `ebp_app_account`, `ebp_app_operator` | Seperti v0.1 | Seperti v0.1 |
+| `ebp_migrator` | Hanya `deploy.sh` | Pemilik skema; bukan peran aplikasi |
+| `ebp_backup` | Hanya job backup lokal | Read-only, BYPASSRLS (ADR-0020) |
+**Provisioning** (konfirmasi pesanan) tidak lagi memakai peran sistem luas dari rute Operator: fungsi **`SECURITY DEFINER provision_order(order_id uuid, operator_id uuid, payment_ref text)`** (pemilik `ebp_migrator`, `search_path` terkunci, memvalidasi `status='pending'`) dengan `EXECUTE` hanya untuk `ebp_app_operator`; fungsi inilah satu-satunya jalur yang membuat tenant/keanggotaan/penugasan dari rute Operator (menggantikan `ProvisioningService` pada peran luas). Hak `ebp_app_operator` tetap tanpa grant langsung ke tabel keanggotaan/penugasan/audit tenant.
+
+### `v_tenant_members` dan pembacaan pra-GUC (SEC-8)
+- View `v_tenant_members` dimiliki `ebp_migrator`, `WITH (security_barrier = true, security_invoker = false)`, kolom **tepat** `(member_id, tenant_id, name, email, status)` dan `WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid`; `GRANT SELECT` hanya ke `ebp_app_tenant`; peran lain dicabut. Uji CI: set kolom view = daftar di atas (menambah kolom memerlukan perubahan uji).
+- **Pembacaan pra-GUC** (`ResolveTenant` memeriksa keanggotaan akun sebelum `app.tenant_id` disetel): memakai fungsi `SECURITY DEFINER` **`fn_is_active_member(account_id, tenant_id) → boolean`** (peran `ebp_app_account`), bukan SELECT tabel; tidak membuka tabel keanggotaan ke peran tenant tanpa GUC.
+
+### Operasi lintas konteks (BE-4) — pemetaan endpoint → mekanisme
+| Endpoint | Mekanisme |
+|---|---|
+| B-09 `GET /tenants`, A-06 `GET /session` (daftar tenant akun) | Peran `ebp_app_account`: fungsi `SECURITY DEFINER fn_account_tenants(account_id)` mengembalikan kolom tenant minimal (id, nama, kota, status lisensi, is_super_admin) |
+| L-06 daftar tenant ESLP | Peran `ebp_integration`/`ebp_app_account`: `fn_system_login_candidates(account_id, system_id)` |
+| P-07/P-09 terima undangan/aktivasi | Peran `ebp_app_account` memverifikasi token; **satu fungsi `SECURITY DEFINER` `accept_invitation(token_hash, …)`** membuat akun/keanggotaan/penugasan di bawah kunci tenant (ADR-0016) |
+| O-22/O-23/O-24 pemulihan akun | Fungsi `SECURITY DEFINER` per aksi milik `ebp_migrator`, `EXECUTE` hanya untuk `ebp_app_operator`: `operator_lookup_account(email)`, `operator_deactivate_account`, `operator_start_recovery`, `operator_approve_recovery`; fungsi menulis audit operator **dan** audit tenant terkait dalam satu transaksi |
+| C-19/C-20/C-22 | Peran `ebp_app_tenant` (RLS) + `fn_account_for_invitation(email)` untuk pencocokan akun yang **tidak** membocorkan keberadaan (selalu mengembalikan hasil seragam ke kode aplikasi) |
+| Baris `outbox_events` dengan `tenant_id` NULL (event tingkat akun) | Dua policy: untuk `ebp_worker` `USING (true)`; untuk `ebp_integration` hanya baris `system_id = app.system_id`; peran tenant **tidak punya grant** pada tabel ini |
+
+### Counter limiter dan audit login gagal pada koneksi otonom (BE-8)
+Penambahan penghitung `rate_limit_counters` dan entri audit login gagal harus **tidak ikut rollback** transaksi request: ditulis lewat **koneksi terpisah** (`pgsql_autonomous`, peran `ebp_app_account` dengan grant hanya `INSERT/UPDATE` pada dua tabel itu) atau `dblink`-setara (autonomous). Uji: request gagal → rollback → penghitung tetap bertambah.
+
 ## Compliance / Verification
 - Uji meta skema + uji lintas tenant per endpoint + uji RLS langsung di CI; target G-06 = 0 kebocoran.

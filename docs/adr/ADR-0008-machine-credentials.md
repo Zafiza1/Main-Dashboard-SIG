@@ -49,5 +49,12 @@ Pasangan Ed25519 (`kid` bertanggal), privat di berkas rahasia server (mode 0400,
 - [ ] devops-engineer: penyimpanan rahasia (berkas 0400/Docker secrets) dan prosedur rotasi.
 - [ ] security-engineer: tinjau CLI sebagai permukaan hak istimewa.
 
+## Revisi v0.2 (SEC-3, SEC-11, SEC-13, SEC-14)
+- **SEC-3 — Admin teknis sebagai batas kepercayaan**: operasi CLI berjalan lewat **pembungkus perintah** (`/usr/local/bin/ebp-admin <subperintah>`) yang diizinkan lewat `sudo` per-perintah; Admin teknis **tidak punya shell root, tidak punya `psql`/akses langsung basis data, tidak dapat membaca berkas rahasia**; kunci mesin tampil sekali ke terminal pemanggil dan tidak ditulis ke log. Prosedur *break-glass* (akses darurat penuh) hanya oleh pemilik, **diaudit** (peringatan ke pemilik, entri audit, kredensial sementara). `ebp:staff:reset-mfa` (akun Operator/Admin teknis) memerlukan **dua orang** (pemrakarsa + pemilik/Admin kedua menyetujui dengan kode satu-kali). Tiap subperintah menulis entri audit platform.
+- **SEC-11**: pencabutan darurat kunci penandatangan → API-SPEC §7.2 (`jwksVersion`, `max-age` 900 detik) dan runbook ADR-0020 §5.
+- **SEC-13**: pendaftaran sistem menjalankan validasi URL + uji onboarding (API-SPEC §7.9); lihat guard SSRF di ADR-0007.
+- **SEC-14**: kunci penandatangan integrasi (`EBP_SIGNING_KEY`) dimiliki kontainer/UID integrasi; kunci segel audit di kontainer signer terpisah; tidak ada yang berbagi dengan `APP_KEY` (ADR-0020).
+- Kunci mesin dapat dibatasi `allowed_ips` (opsional) dan memiliki `expires_at` default 365 hari dengan peringatan 30 hari sebelumnya.
+
 ## Compliance / Verification
 - Uji: kunci A untuk data B → ditolak; kunci dicabut → ditolak pada request berikutnya; rotasi dengan dua kunci aktif tanpa kegagalan; kunci tak pernah muncul di log (uji scrubber).
