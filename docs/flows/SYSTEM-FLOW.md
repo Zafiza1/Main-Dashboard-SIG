@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Stage | 3 — System Flow Design |
-| Version | 0.3 |
+| Version | 0.4 |
 | Author | system-architect |
-| Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002 + klarifikasi §7.6), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
-| Status | Approved — [APR-0003](../approvals/APR-0003.md) (2026-12-09) |
+| Inputs | [PRD-0001 v1.3](../requirements/PRD-0001.md) (APR-0002 + klarifikasi §7.6; v1.3 menunggu APR-0005), [API-SPEC](../api/API-SPEC.md) (nama endpoint), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
+| Status | Approved — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 
 ## 0. Konvensi dan Batasan Dokumen
 - Dokumen ini hanya menjelaskan **alur**: siapa/komponen mana melakukan apa, urutan, data yang berpindah, batas transaksi, dan penanganan gagal. Tidak ada pilihan tech stack, skema DB, atau bentuk endpoint.
@@ -135,6 +135,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   4. Pesanan tambahan **Menunggu pembayaran**.
   5. Operator mengonfirmasi (ref unik). Satu transaksi: slot bertambah / sistem masuk lisensi, berakhir bersamaan lisensi utama. Penugasan otomatis "Super Admin" untuk sistem baru ke semua Super Admin; sinkronisasi async.
   6. Bila lisensi habis atau perpanjangan dikonfirmasi sebelum pesanan ini dikonfirmasi → pesanan otomatis Kedaluwarsa (§7.0); ajukan ulang dengan harga baru. Konfirmasi dengan stempel waktu ≥ 00:00:00 WIB hari hanya baca diperlakukan sebagai setelah habis (FR-016). Tidak ada batas 14 hari untuk pesanan ini. Super Admin dapat membatalkan pesanan tertunda miliknya (UF-26).
+  7. **Setelah perpanjangan dikonfirmasi tetapi sebelum periode baru dimulai** (PRD v1.3, T-S5-03): pesanan slot/sistem yang diajukan pada jendela itu diterapkan ke **periode baru** (berakhir di akhir periode baru; prorata terhadap periode baru sejak tanggal mulainya), tidak dikedaluwarsakan dan tidak mengikuti periode lama.
 - Success outcome: Total slot/sistem bertambah, Console menampilkan ringkasan baru (FR-011).
 - Failure paths: Jumlah ≤0 → ditolak; tenant hanya baca → ditolak; harga tidak terpengaruh perubahan harga setelah pengajuan; tidak ada aksi hapus slot/lisensi (CR-01).
 
@@ -269,8 +270,10 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   5. EBP mencari tenant dengan keanggotaan aktif, tenant aktif/hanya baca, dan penugasan aktif di sistem ini. 0 → "tidak memiliki akses"; 1 → lanjut; >1 → **pilih tenant di EBP**, hanya tenant yang relevan, daftar tidak tampil sebelum kredensial valid.
   6. Hasil verifikasi memuat tepat satu tenant dan satu penugasan (role), berumur singkat (≤5 menit, sekali pakai bila memakai token; mekanisme ditetapkan ADR S5). Sistem menerima klaim tenant hanya dari EBP dan hanya bila terdaftar untuk tenant itu.
   7. Sistem membuat sesi terikat (akun, tenant, sistem); pindah tenant di sistem butuh verifikasi ulang EBP (SD-03).
+  8. **Umur sesi sistem** (PRD v1.3, T-S5-02): idle ≤30 menit, absolut ≤12 jam (sejajar FR-027); perpanjangan sesi hanya setelah pemeriksaan EBP berhasil.
+  9. **Sesi berjalan gagal tertutup** (PRD v1.3, T-S5-01): sistem memeriksa status sesi ke EBP secara berkala (`POST /integration/v1/sessions/check`, ≤45 detik). Bila pemeriksaan tidak berhasil (EBP tak terjangkau), sesi web sistem berakhir dalam ≤60 detik sampai EBP dapat dihubungi lagi. **Aplikasi Driver/Helper tidak terpengaruh** (FR-055). EBP menjadi dependensi wajib untuk pemakaian sistem web.
 - Success outcome: Pengguna masuk sistem dengan role dari penugasan; password tidak pernah disimpan sistem.
-- Failure paths: EBP tak terjangkau → login gagal (fail closed); tanpa penugasan/keanggotaan nonaktif → ditolak; role "perlu ditinjau" → ditolak sampai role diganti (FR-050); klaim tenant tak terdaftar → ditolak + audit; akun Driver/Helper → tidak dapat login web (FR-041).
+- Failure paths: EBP tak terjangkau → login gagal (fail closed) dan sesi berjalan berakhir ≤60 detik (langkah 9); tanpa penugasan/keanggotaan nonaktif → ditolak; role "perlu ditinjau" → ditolak sampai role diganti (FR-050); klaim tenant tak terdaftar → ditolak + audit; akun Driver/Helper → tidak dapat login web (FR-041).
 
 ### UF-16: Reset password
 - Actor: Pemilik akun
@@ -318,6 +321,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   3. **Ditolak:** undangan baru, **kirim ulang undangan**, penugasan baru, ubah/cabut role, hapus/aktifkan kembali pengguna, angkat/cabut Super Admin, slot/sistem tambahan, semua transaksi bisnis di sistem web.
   4. **Dikecualikan:** aplikasi Driver/Helper DMS lewat endpoint khusus aplikasi: token web tidak dapat memanggil endpoint aplikasi dan sebaliknya; token aplikasi terikat satu tenant, dibatasi laju, diaudit, tanpa operasi pengguna/role/portal (FR-055).
   5. Perpanjangan dikonfirmasi → normal kembali ≤5 menit (UF-05).
+  6. Pesanan slot/sistem tambahan yang diajukan **setelah perpanjangan dikonfirmasi tetapi sebelum periode baru dimulai** diterapkan ke periode baru (prorata terhadap periode baru), bukan periode lama yang akan berakhir (PRD v1.3, T-S5-03; UF-04 langkah 7). Pengajuan pada jendela ini bukan transaksi "setelah habis": tenant belum hanya baca.
 - Success outcome: Tidak ada aksi tulis web di luar daftar izin yang berhasil (G-05).
 - Failure paths: Pembaruan status tertunda >24 jam → sistem beralih hanya baca sendiri, aplikasi Driver tetap jalan. Status lisensi di sistem diperbarui lewat dorongan EBP **dan** tarik berkala ≤5 menit; basi ≥24 jam → hanya baca (FR-053).
 
@@ -325,7 +329,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Actor: Operator EBP
 - Trigger: Laporan akun dibobol.
 - Steps:
-  1. Operator memasukkan **email persis** (tanpa daftar/pencarian bebas) dan **alasan wajib** (FR-045, FR-010). Respons netral bila email tidak ditemukan; bila ditemukan hanya nama + email tersamarkan yang tampil. Boleh saat tenant hanya baca.
+  1. Operator memasukkan **email persis** (O-21 `POST /operator/accounts/lookup`; tanpa daftar/pencarian bebas; hasil memuat `lookupRef` buram) lalu menonaktifkan dengan **alasan wajib** (O-22 `POST /operator/accounts/{lookupRef}/deactivate`, autentikasi ulang) (FR-045, FR-010). Respons netral bila email tidak ditemukan; bila ditemukan hanya nama + email tersamarkan yang tampil. Boleh saat tenant hanya baca.
   2. Transaksi: **seluruh akun** (semua tenant) ditandai nonaktif, semua sesi portal dicabut, audit di log Operator **dan** log setiap tenant terkait.
   3. Async: pesan "nonaktifkan pengguna" dan "cabut semua sesi akun" ke semua sistem semua tenant (FR-051); pengguna tak dapat memakai portal maupun sistem ≤60 detik (NFR-021, SD-04).
   4. Bila akun itu Super Admin terakhir sebuah tenant: tenant **sementara tanpa Super Admin aktif** sampai akun dipulihkan lewat UF-27; guard "minimal 1" (FR-040) tidak berlaku untuk jalur ini. Portal menampilkan **banner** "tenant tanpa Super Admin" kepada pengguna tenant itu selama kondisi berlangsung.
@@ -336,14 +340,15 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Actor: Operator EBP (pelaksana); Admin teknis EBP (untuk akun Operator); pemilik akun
 - Trigger: Pemilik akun yang dinonaktifkan melapor aman, atau kehilangan perangkat MFA **dan** kode pemulihan (mis. Super Admin terakhir terkunci).
 - Steps:
-  1. **Verifikasi identitas pemilik dilakukan di luar aplikasi** (FR-045); aplikasi tidak memodelkan langkah itu.
-  2. Operator memasukkan email persis + alasan; memilih "pulihkan akun" dan/atau "pulihkan MFA". Boleh saat hanya baca.
-  3. Transaksi: status akun aktif kembali, MFA lama dicabut, password lama diwajibkan diganti; audit Operator + audit setiap tenant terkait.
-  4. Login berikutnya membuka **sesi terbatas** yang hanya mengizinkan **ganti password lalu pendaftaran ulang MFA** (FR-026, FR-045); fitur lain terkunci sampai keduanya selesai. Sesi lama sudah dicabut (UF-20 / "cabut semua sesi akun").
-  5. Tenant tanpa Super Admin aktif kembali memiliki Super Admin begitu akun pulih.
-  6. Akun **Operator** dipulihkan oleh Admin teknis EBP di luar aplikasi (FR-014, FR-045).
+  1. **Verifikasi identitas pemilik dilakukan di luar aplikasi** (FR-045); Operator menegaskan `identityVerified` dan mencatat catatan verifikasi.
+  2. Operator mencari email persis (O-21; hasil memuat `status` akun dan `requiresSecondApproval` = akun adalah Super Admin di ≥1 tenant) lalu memulai pemulihan (O-23 `POST /operator/accounts/{lookupRef}/recover`; pilihan "pulihkan akun" dan/atau "pulihkan MFA", ≥1; "pulihkan akun" hanya bila akun nonaktif). Boleh saat hanya baca.
+  3. **Pengaman (PRD v1.3, FR-045)**: (a) password lama **langsung tidak berlaku** dan sesi dicabut; (b) tautan pemulihan **hanya dikirim ke email terdaftar** akun, tidak pernah ke alamat yang diketik Operator; (c) **masa tunggu ≥24 jam** sebelum tautan dikirim/dapat dipakai; (d) pemilik akun dan **semua Super Admin** tenant terkait diberi tahu lewat email dengan **tautan batalkan**; (e) bila akun berstatus Super Admin (`requiresSecondApproval`), pemulihan berstatus **menunggu persetujuan** sampai **Operator kedua yang berbeda** menyetujui (O-24 `POST /operator/accounts/recoveries/{recoveryId}/approve`); masa tunggu 24 jam baru dimulai setelah persetujuan. Audit Operator (kedua Operator) + audit tenant terkait.
+  4. **Pembatalan**: pemilik atau Super Admin membuka tautan batalkan (P-16 `POST /public/account-recoveries/cancel`, tanpa sesi) → pemulihan dibatalkan, akun tetap nonaktif, Operator dan pemilik diberi tahu. Dapat dilakukan selama menunggu persetujuan, masa tunggu, atau sebelum kredensial disetel ulang.
+  5. Setelah masa tunggu, tautan pengaturan password dikirim ke email terdaftar. Login berikutnya membuka **sesi terbatas** yang hanya mengizinkan **ganti password lalu pendaftaran ulang MFA** (FR-026, FR-045); bila "pulihkan MFA", TOTP + kode pemulihan lama dihapus saat tautan dipakai. Fitur lain terkunci sampai keduanya selesai.
+  6. Tenant tanpa Super Admin aktif kembali memiliki Super Admin begitu akun pulih.
+  7. Akun **Operator** dipulihkan oleh Admin teknis EBP di luar aplikasi (FR-014, FR-045). Pemilik yang tidak lagi menguasai email terdaftar tidak dapat dipulihkan lewat jalur ini.
 - Success outcome: Pemilik akun dapat masuk kembali dengan password dan MFA baru.
-- Failure paths: Email tak ditemukan → respons netral; tanpa alasan → ditolak; pemulihan tanpa verifikasi identitas adalah pelanggaran prosedur, bukan fungsi aplikasi.
+- Failure paths: Email tak ditemukan → respons netral; `identityVerified` tidak true / catatan kosong → ditolak; Operator kedua sama dengan pemrakarsa → ditolak (403); pemulihan sudah disetujui/dibatalkan → 409; status berubah → 412 (muat ulang); sebelum persetujuan/masa tunggu selesai akun tetap tidak dapat login.
 
 ### UF-21: Sinkronisasi ke sistem (retry, dead-letter, resync)
 - Actor: Pengirim Sinkronisasi; Sistem terintegrasi; Admin teknis EBP
@@ -500,7 +505,7 @@ Spec = alur rinci di §3 dan skenario Gherkin di [PRD-0001 §9](../requirements/
 | UC-34 | Kelola master data Driver/Helper dan aplikasi Driver | Super Admin, Driver/Helper | FR-041, FR-053, FR-055 | UF-19, SD-06 |
 | UC-35 | Kedaluwarsakan pesanan | Waktu | FR-002, FR-016, PRD §7.0 | UF-01, UF-26, ST-01 |
 | UC-36 | Batalkan pesanan tambahan/perpanjangan tertunda | Super Admin | FR-016, FR-007 | UF-26, ST-01 |
-| UC-37 | Pulihkan akun dan pemulihan MFA | Operator EBP, Admin teknis EBP (akun Operator), pemilik akun | FR-045, FR-026 | UF-27, ST-06, AD-10 |
+| UC-37 | Pulihkan akun dan pemulihan MFA | Operator EBP, Admin teknis EBP (akun Operator), pemilik akun | FR-045, FR-026 | UF-27, ST-06, AD-10, SD-09 |
 | UC-38 | Kirim ulang undangan | Super Admin | FR-018, FR-010 | UF-28, ST-02, AD-03 |
 | UC-39 | Kelola penugasan otomatis Super Admin | Sistem EBP, Super Admin | FR-019, FR-021, FR-040 | UF-29, AD-06 |
 | UC-40 | Tangani antrian gagal dan sinkronisasi penuh | Admin teknis EBP | FR-046, FR-052 | UF-30, UF-21, AD-09, SD-05 |
@@ -556,7 +561,10 @@ flowchart TD
   w1 -->|tolak| x1["Ditolak"] --> stop1
   w1 -->|ya| k1{"Jenis dan masa lisensi"}
   k1 -->|"slot atau sistem, stempel konfirmasi sama atau setelah awal hari hanya baca, atau sudah diperpanjang"| x2["Kedaluwarsa, ajukan ulang dengan harga baru"] --> stop1
-  k1 -->|"slot atau sistem, lisensi berjalan"| a1["Transaksi: slot bertambah atau sistem masuk, berakhir bersama lisensi"]
+  k1 -->|"slot atau sistem, lisensi berjalan"| k2{"Perpanjangan sudah dikonfirmasi dan periode baru belum mulai?"}
+  k2 -->|tidak| a1["Transaksi: slot bertambah atau sistem masuk, berakhir bersama lisensi"]
+  k2 -->|"ya, diajukan setelah konfirmasi perpanjangan"| a3["Transaksi: diterapkan ke periode baru, berakhir akhir periode baru, prorata terhadap periode baru"]
+  a3 --> y1
   k1 -->|perpanjangan| a2["Transaksi: masa baru, pesanan tambahan tertunda Kedaluwarsa, tenant Aktif"]
   a1 --> y1["Sinkronisasi async ke sistem"]
   a2 --> y1
@@ -714,10 +722,19 @@ flowchart TD
   n6 -->|ya| n7["Tenant sementara tanpa Super Admin aktif"] --> stop
   n6 -->|tidak| stop
   j1 -->|"pulihkan akun atau MFA"| p0["Verifikasi identitas pemilik di luar aplikasi"]
-  p0 --> p1["Masukkan email persis dan alasan"]
-  p1 --> p2["Transaksi: akun aktif lagi, MFA lama dicabut, wajib ganti password, audit Operator dan tenant"]
-  p2 --> p3["Pemilik login, ganti password, daftar ulang MFA"]
-  p3 --> p4["Tenant kembali punya Super Admin bila akun itu Super Admin"] --> stop
+  p0 --> p1["O-23 recover: email persis, identityVerified, catatan, pilihan akun dan atau MFA"]
+  p1 --> p2["Password lama langsung tidak berlaku, sesi dicabut, email pemberitahuan dengan tautan batalkan ke pemilik dan semua Super Admin tenant terkait"]
+  p2 --> p5{"Akun Super Admin? requiresSecondApproval"}
+  p5 -->|ya| p6["Status Menunggu persetujuan"]
+  p6 --> p7{"Operator kedua berbeda menyetujui? O-24"}
+  p7 -->|"sama atau tidak menyetujui"| e3["Ditolak 403 atau tetap menunggu"] --> stop
+  p7 -->|ya| p8
+  p5 -->|tidak| p8["Masa tunggu paling sedikit 24 jam dimulai"]
+  p8 --> c1{"Tautan batalkan dibuka P-16?"}
+  c1 -->|ya| c2["Pemulihan Dibatalkan, akun tetap nonaktif, Operator dan pemilik diberi tahu"] --> stop
+  c1 -->|"tidak, masa tunggu selesai"| p9["Tautan setel password dikirim hanya ke email terdaftar"]
+  p9 --> p3["Login membuka sesi terbatas: ganti password lalu daftar ulang MFA"]
+  p3 --> p4["Akun aktif, tenant kembali punya Super Admin bila akun itu Super Admin"] --> stop
   j1 -->|"akun Operator perlu pulih"| a1["Admin teknis EBP memulihkan di luar aplikasi"] --> stop
 ```
 
@@ -800,12 +817,23 @@ Tidak ada transisi penghapusan lisensi (CR-01). Perpanjangan saat Aktif memperba
 stateDiagram-v2
   state "Aktif" as AK
   state "Dinonaktifkan Operator" as NA
+  state "Menunggu persetujuan (recovery_pending)" as MP
+  state "Masa tunggu 24 jam (recovery_cooling)" as MT
   state "Menunggu setel ulang kredensial" as WR
+  state "Pemulihan dibatalkan" as DB
   [*] --> AK: akun dibuat lewat undangan atau aktivasi
-  AK --> NA: Operator nonaktifkan, email persis + alasan, semua tenant
-  NA --> WR: Operator pulihkan akun atau MFA setelah verifikasi identitas di luar aplikasi
-  WR --> AK: pemilik ganti password dan daftar ulang MFA
+  AK --> NA: O-22 Operator nonaktifkan, email persis + alasan, semua tenant
+  NA --> MP: O-23 pulihkan, akun Super Admin, password lama tidak berlaku
+  NA --> MT: O-23 pulihkan, bukan Super Admin
+  MP --> MT: O-24 Operator kedua berbeda menyetujui
+  MT --> WR: 24 jam lewat, tautan dikirim hanya ke email terdaftar
+  WR --> AK: pemilik ganti password dan daftar ulang MFA di sesi terbatas
+  MP --> DB: P-16 tautan batalkan
+  MT --> DB: P-16 tautan batalkan
+  WR --> DB: P-16 tautan batalkan sebelum kredensial disetel
+  DB --> NA: akun tetap nonaktif
 ```
+Pemulihan **MFA saja** pada akun aktif memakai jalur yang sama tanpa status nonaktif; tautan dan masa tunggu identik. Status API: `active`, `disabled`, `recovery_pending`, `recovery_cooling` (O-21).
 
 #### ST-05: Perubahan sinkronisasi per (akun, tenant, sistem)
 ```mermaid
@@ -974,9 +1002,21 @@ sequenceDiagram
       V->>DB: audit verifikasi
       V-->>S: hasil untuk tepat satu tenant dan satu penugasan (role), berumur singkat
       S->>S: terima klaim tenant hanya dari EBP, tolak bila sistem tak terdaftar untuk tenant
-      S-->>U: sesi terikat (akun, tenant, sistem)
+      S-->>U: sesi terikat (akun, tenant, sistem), idle ≤30 menit, absolut ≤12 jam
     end
   end
+  loop sesi web berjalan, paling lama setiap 45 detik
+    S->>V: POST /integration/v1/sessions/check (akun, tenant, sistem)
+    alt EBP merespons valid
+      V-->>S: valid, sesi boleh diperpanjang (idle)
+    else tidak valid
+      V-->>S: valid=false
+      S-->>U: sesi diakhiri
+    else EBP tak terjangkau atau pemeriksaan gagal
+      S-->>U: sesi web berakhir dalam 60 detik (fail closed), sampai EBP pulih
+    end
+  end
+  Note over S: Aplikasi Driver/Helper (endpoint aplikasi) tidak ikut berakhir
 ```
 
 ### SD-04: Propagasi pencabutan ≤ 60 detik (hapus pengguna)
@@ -1001,9 +1041,13 @@ sequenceDiagram
     DMS->>DMS: akhiri sesi Budi untuk tenant itu
   and jalur cek status
     B->>DMS: permintaan dengan sesi lama
-    DMS->>BE: cek status (akun, tenant, sistem) paling lama setiap 60 detik
-    BE-->>DMS: tidak aktif
-    DMS-->>B: ditolak, sesi diakhiri
+    DMS->>BE: POST /integration/v1/sessions/check (akun, tenant, sistem) paling lama setiap 45 detik
+    alt EBP merespons
+      BE-->>DMS: valid=false
+      DMS-->>B: ditolak, sesi diakhiri
+    else EBP tak terjangkau
+      DMS-->>B: sesi web diakhiri dalam 60 detik (fail closed, PRD v1.3)
+    end
   end
   Note over DMS: Login baru selalu lewat verifikasi EBP sehingga ditolak walau dorongan tertunda
 ```
@@ -1137,6 +1181,48 @@ sequenceDiagram
   end
 ```
 
+### SD-09: Pemulihan akun yang diperkeras (Operator kedua, masa tunggu, tautan batalkan)
+```mermaid
+sequenceDiagram
+  actor O1 as Operator pemrakarsa
+  actor O2 as Operator kedua
+  actor PM as Pemilik akun
+  actor SA as Super Admin tenant terkait
+  participant BE as Backend EBP
+  participant DB as Penyimpanan data
+  participant ML as Email SMTP
+  participant SY as Pengirim Sinkronisasi
+  O1->>BE: POST /operator/accounts/lookup (email persis)
+  BE-->>O1: lookupRef, status disabled, requiresSecondApproval
+  O1->>BE: POST /operator/accounts/lookupRef/recover (identityVerified, catatan, pilihan)
+  BE->>DB: BEGIN, password lama tidak berlaku, sesi dicabut, buat pemulihan, audit Operator + tenant terkait, COMMIT
+  BE-)SY: cabut semua sesi akun ke semua sistem
+  BE-)ML: pemberitahuan + tautan batalkan ke email terdaftar pemilik
+  BE-)ML: pemberitahuan + tautan batalkan ke semua Super Admin tenant terkait
+  alt akun Super Admin
+    BE-->>O1: 202 recovery_pending (menunggu persetujuan)
+    O2->>BE: POST /operator/accounts/recoveries/recoveryId/approve (autentikasi ulang)
+    alt Operator sama dengan pemrakarsa
+      BE-->>O2: 403 ditolak
+    else berbeda
+      BE->>DB: masa tunggu 24 jam dimulai, audit kedua Operator
+      BE-->>O2: 200 recovery_cooling, coolingEndsAt
+    end
+  else bukan Super Admin
+    BE-->>O1: 202 recovery_cooling, coolingEndsAt
+  end
+  alt tautan batalkan dibuka sebelum selesai
+    PM->>BE: POST /public/account-recoveries/cancel (token)
+    BE->>DB: pemulihan dibatalkan, akun tetap disabled, audit
+    BE-)ML: Operator dan pemilik diberi tahu
+  else masa tunggu selesai
+    BE-)ML: tautan setel password hanya ke email terdaftar
+    PM->>BE: buka tautan, login sesi terbatas
+    PM->>BE: ganti password lalu daftar ulang MFA
+    BE->>DB: akun aktif, audit akun + tenant
+  end
+```
+
 ## 7. Traceability
 Setiap FR PRD-0001 v1.1 (57 requirement: FR-001–019, FR-020–028, FR-030–043, FR-044–049, FR-050–055, FR-060–062; PRD tidak memuat FR-029, FR-056–059) dan NFR kunci. Tidak ada FR yang tidak terpetakan.
 
@@ -1185,7 +1271,7 @@ Setiap FR PRD-0001 v1.1 (57 requirement: FR-001–019, FR-020–028, FR-030–04
 | FR-042 | UF-24, CR-04 | UC-27, UC-32 | Semua SD (langkah audit) |
 | FR-043 | UF-12 | UC-17 | AD-05, ST-03 |
 | FR-044 | UF-17 | UC-41 | — (layar baca; sumber: log akun FR-042) |
-| FR-045 | UF-20, UF-27, UF-30 | UC-27, UC-37 | AD-10, ST-06, SD-04 |
+| FR-045 | UF-20, UF-27, UF-30 | UC-27, UC-37 | AD-10, ST-06, SD-04, SD-09 |
 | FR-046 | UF-30, UF-21, UF-22, UF-25 | UC-40, UC-33, UC-29 | AD-09, SD-05, ST-05 |
 | FR-047 | UF-24, UF-14 | UC-42, UC-20 | AD-07 |
 | FR-048 | UF-17, UF-07 | UC-24, UC-10 | SD-02 |
@@ -1242,4 +1328,5 @@ Tidak ada temuan terbuka pada v0.3.
 | 0.2 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.1 (§7.6 FR-015..019, FR-044..049; perubahan FR-010/011/023/031/051/052/053, NFR-021, persona Admin teknis EBP). Asumsi S3 diganti aturan PRD. UF baru UF-26..UF-30 (batal/kedaluwarsa pesanan, pemulihan akun & MFA, kirim ulang undangan, penugasan otomatis Super Admin, operasi Admin teknis); UF-01/03/04/05/09/12/13/14/15/17/19/20/21/22/24/25 disesuaikan. UC-36..UC-42. Diagram baru AD-10 (penonaktifan/pemulihan akun), ST-06 (status akun), alur kirim ulang undangan (di AD-03); ST-01 + "Dibatalkan"; SD-01/03/04/06/07/08 disesuaikan. Traceability 57 FR. §8 menjadi tabel resolusi: T-01..T-16 selesai, T-17..T-19 terbuka. |
 | 0.3 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.2: UF-15/SD-03 (kredensial diketik di halaman login EBP setelah pengalihan, selalu diulang + MFA, tanpa pakai ulang sesi), UF-19/26 (batal pesanan saat hanya baca, "Dibatalkan" resmi), UF-20/UF-27 (banner tenant tanpa Super Admin; sesi terbatas ganti password lalu daftar ulang MFA), UF-22 (kode "Super Admin" wajib di katalog; lencana + email ke semua Super Admin), UF-28/29 (kirim ulang aktivasi ulang mengikuti FR-018; dialog cabut Super Admin boleh kosong). T-17..T-19 Selesai; tidak ada temuan terbuka. |
 | 0.3a | 2026-12-09 | system-architect | UF-15/SD-03: akun wajib MFA yang belum mendaftar MFA diarahkan ke pendaftaran MFA di EBP, lalu kembali ke halaman login EBP sistem itu dan verifikasi dilanjutkan tanpa pakai ulang sesi. |
+| 0.4 | 2026-12-09 | system-architect | Change entry selaras PRD-0001 v1.3 dan API-SPEC. (1) FR-045 diperkeras: UF-27, AD-10, ST-06 (+Menunggu persetujuan, Masa tunggu, Pemulihan dibatalkan), SD-09 baru; password lama langsung tidak berlaku, tautan hanya ke email terdaftar, masa tunggu ≥24 jam, pemberitahuan + tautan batalkan ke pemilik dan semua Super Admin, Operator kedua untuk akun Super Admin; nama endpoint O-21..O-24, P-16. (2) Sesi sistem berjalan gagal tertutup ≤60 detik bila EBP tak terjangkau (`sessions/check` ≤45 detik), Driver/Helper tidak terpengaruh; umur sesi sistem idle 30 menit, absolut 12 jam: UF-15, SD-03, SD-04. (3) Pesanan tambahan setelah konfirmasi perpanjangan dan sebelum periode baru berlaku untuk periode baru: UF-04, UF-19, AD-02. UF-20 memakai nama O-21/O-22. Menunggu APR-0005. |
 | approved | 2026-12-09 | system-architect | Gate S3 disetujui (APR-0003) |
