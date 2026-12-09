@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Stage | 1 — Discovery & Brainstorming |
-| Version | 0.6 |
+| Version | 0.7 |
 | Author | product-analyst |
 | Status | Draft |
 | Approval | [APR-0001](../approvals/APR-0001.md) (Pending) |
-| Sumber | Penjelasan konsep dari user (2026-12-09) + jawaban open questions putaran 1–5 (2026-12-09); pembahasan lanjutan dengan atasan menyusul |
+| Sumber | Penjelasan konsep dari user (2026-12-09) + jawaban open questions putaran 1–6 (2026-12-09); pembahasan lanjutan dengan atasan menyusul |
 
 ## 1. Problem
 Main_Dashboard ("SIG Central Portal") adalah portal **EBP (Enterprise Business Planning)** yang
@@ -66,9 +66,10 @@ Portal EBP memegang **lisensi**, **kuota slot** dan **daftar pengguna** per peru
 7. **Slot terpakai saat undangan dikirim.** Undangan bisa dibatalkan, dan slotnya kembali tersedia.
 8. **Harga slot tambahan prorata** — dihitung dari sisa masa lisensi utama.
 9. **Uji coba (PT SIG & PT CDO): pembelian dicatat manual**, tanpa payment gateway.
+10. **Sistem bisa ditambahkan ke lisensi yang sedang berjalan** (mis. awalnya DMS saja, lalu tambah ERP). Asumsi: seperti slot tambahan — harga prorata dan habis bersamaan dengan lisensi utama.
 
 ### 4.3 Portal & navigasi
-1. **Super Admin** = pembeli lisensi di EBP Console; dapat mengakses semua sistem yang dilisensikan. **Boleh lebih dari satu Super Admin** per perusahaan.
+1. **Super Admin** = pembeli lisensi di EBP Console; dapat mengakses semua sistem yang dilisensikan. **Boleh lebih dari satu Super Admin** per perusahaan; setiap Super Admin memakai 1 slot; **Super Admin terakhir tidak boleh dihapus**.
 2. **Portal mengikuti lisensi**: beli ERP saja → hanya ERP tampil; ERP + DMS → keduanya tampil; semua → semua tampil.
 3. **Semua pengguna login ke portal.** Portal hanya menampilkan sistem yang **ditugaskan** ke pengguna tersebut (Super Admin: semua sistem berlisensi).
 4. **Klik ikon → diarahkan ke sistem tersebut, lalu pengguna login di sistem itu.** Tidak ada SSO (login otomatis) di lingkup ini.
@@ -76,6 +77,8 @@ Portal EBP memegang **lisensi**, **kuota slot** dan **daftar pengguna** per peru
 6. **Reset password di portal.**
 
 ### 4.4 Pendaftaran pengguna & role
+**Satu pintu:** pengguna web **hanya** bisa ditambahkan oleh **Super Admin di portal** (lewat undangan). Tidak ada menu tambah pengguna web di dalam sistem (DMS, ERP, dst.). **Perubahan role** pengguna web juga **hanya di portal**.
+
 **Alur undangan:**
 1. Super Admin mengundang pengguna: isi **email**, pilih sistem (mis. DMS) dan role per sistem → memakai 1 slot.
 2. Portal mengirim **email undangan** berisi **kode lisensi** dan link pendaftaran.
@@ -91,13 +94,13 @@ Pengguna ──klik link──► Portal /daftar  [email ✓ otomatis] [kode ✓
 5. **Pengguna yang sudah punya akun** cukup diberi **penugasan baru** (sistem + role) — tanpa undangan/kode baru dan tanpa slot tambahan.
 6. **Undangan bisa dibatalkan** sebelum diterima → slot kembali.
 7. **Link undangan berlaku 3 hari.** Jika kedaluwarsa, slot **otomatis kembali**.
-8. **Hapus pengguna:** slot kembali, akun tidak bisa login lagi, tetapi **riwayat transaksinya tetap ada dan tidak bisa hilang atau dihapus** (di portal maupun di sistem, mis. trip DMS).
+8. **Hapus pengguna:** slot kembali, akun langsung tidak bisa login ke portal **dan semua sistem** sekaligus, tetapi **riwayat transaksinya tetap ada dan tidak bisa hilang atau dihapus** (di portal maupun di sistem, mis. trip DMS).
 
 **Role:**
 1. Super Admin mendaftarkan pengguna ke **satu atau beberapa sistem yang termasuk lisensi**, dan memilih role **per sistem**. Contoh: user A → **DMS: Admin**, **ERP: Manager**.
 2. **Role standar (web): Super Admin, Supervisor, Manager, Admin.** Untuk DMS, 4 role ini **menggantikan** 9 role yang ada sekarang (lihat §6). *(Penjelasan role & permission tiap role menyusul — To be continued.)*
    - **DMS punya web dan aplikasi mobile.** Web memakai 4 role standar; **aplikasi** memakai role **Driver** dan **Helper**, terpisah dari 4 role web.
-   - **Driver & Helper tidak memakai lisensi/slot dan tidak lewat portal** — aplikasi terikat ke sistem DMS, bukan ke portal. Akun mereka dibuat dan dinonaktifkan di dalam DMS **hanya oleh Super Admin**, dan mereka login ke aplikasi memakai **username + password**.
+   - **Driver & Helper tidak memakai lisensi/slot dan tidak lewat portal** — aplikasi terikat ke sistem DMS, bukan ke portal. Akun mereka dikelola di **master data Driver & Helper** di dalam DMS, **hanya oleh Super Admin**, dan mereka login ke aplikasi memakai **username + password**.
 3. **Role & Permission tetap milik sistem.** Aturan permission diatur di dalam tiap sistem; portal **menarik daftar role** dari sistem tujuan saat Super Admin mendaftarkan pengguna, lalu meneruskan penugasan role ke sistem tersebut.
 
 ```
@@ -113,7 +116,7 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 
 ## 5. Scope
 - **In scope (MVP):** EBP Console untuk membeli lisensi & slot, dengan pencatatan manual selama uji coba (pembeli otomatis jadi Super Admin); tenant per perusahaan (PT SIG, PT CDO); lisensi per sistem dengan masa berlaku 1 tahun dan mode hanya baca setelah habis; kuota slot (seat 7 slot + slot tambahan satuan, habis bersamaan dengan lisensi utama; slot terpakai saat undangan dikirim, batal undangan → slot kembali); Super Admin = pembeli dan ikut dihitung; login portal; portal menampilkan hanya sistem berlisensi yang ditugaskan ke pengguna; satu akun (email + password) untuk semua sistem; ikon → redirect ke halaman login sistem; undangan pengguna via email (kode lisensi + link, email & kode terisi otomatis); reset password di portal; Super Admin mendaftarkan/menghapus pengguna dengan role per sistem; katalog role ditarik dari sistem tujuan; integrasi pertama: **DMS**.
-- **Out of scope:** akun Driver/Helper aplikasi DMS (dikelola di DMS, bukan portal); integrasi payment gateway berbayar (lihat §6 dan OQ-N); SSO / login otomatis; pengaturan permission detail dari portal (tetap di tiap sistem); sistem selain DMS di iterasi pertama (kecuali diputuskan lain).
+- **Out of scope:** akun Driver/Helper aplikasi DMS (master data di DMS, bukan portal); menu tambah pengguna web / ubah role di dalam sistem; integrasi payment gateway berbayar (lihat §6 dan OQ-N); SSO / login otomatis; pengaturan permission detail dari portal (tetap di tiap sistem); sistem selain DMS di iterasi pertama (kecuali diputuskan lain).
 - **Later phases:** penjualan komersial ke perusahaan lain; integrasi ERP, Asset Tracker, Warehouse dan sistem lain; laporan pemakaian slot; SSO bila dibutuhkan. Flow DMS lanjutan dari pembahasan dengan atasan akan ditambahkan sebagai change entry.
 
 ## 6. Constraints
@@ -132,9 +135,7 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | Driver & Helper tidak lewat portal | Risk | Sedang — DMS punya dua jalur login: akun portal (web) dan akun lokal DMS (aplikasi); harus dipastikan akun aplikasi tidak bisa masuk ke web DMS | Pisahkan jalur autentikasi web vs aplikasi di ADR DMS (S5/S7) |
 | EBP Console menerima pembayaran | Risk | Tinggi — payment gateway umumnya berbayar (bertentangan dengan zero-cost mode) dan menyangkut data keuangan | Selama uji coba: pembelian dicatat manual tanpa gateway; gateway perlu approval record Cost + Security (OQ-N) |
 | Kode lisensi & link undangan dikirim via email | Risk | Sedang — link bisa diteruskan/dipakai orang lain | Link sekali pakai, ada masa berlaku, terikat ke email undangan (Stage 7) |
-| Kuota slot bisa dilewati jika user dibuat langsung di dalam sistem | Risk | Sedang | Klarifikasi OQ-7 |
 | Multi-tenant untuk produk yang dijual: kebocoran data antar perusahaan | Risk | Tinggi | Isolasi tenant jadi requirement keamanan wajib (Stage 7) |
-| Super Admin tunggal = single point of failure (akun hilang/resign) | Risk | Sedang | Klarifikasi OQ-4 |
 
 ## 8. Options Explored During Brainstorming
 | Option | Why chosen / rejected |
@@ -148,6 +149,7 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | Driver/Helper memakai slot lisensi | Ditolak — aplikasi terikat ke DMS, bukan ke portal |
 | **Console & Portal: dua aplikasi terpisah** (masing-masing backend & database sendiri) | Tidak direkomendasikan — data lisensi/slot/pengguna harus disinkronkan dua arah; biaya hosting & pemeliharaan dobel |
 | **Console & Portal: satu backend (lisensi, slot, pengguna, undangan) dengan dua area** — Console (beli & kelola lisensi, khusus Super Admin + halaman pembelian publik) dan Portal (login & peluncur sistem) | **Rekomendasi** — satu sumber data, tidak ada sinkronisasi, satu deployment (zero-cost); area Console bisa dipisah jadi aplikasi sendiri nanti bila dibutuhkan. Main_Dashboard saat ini hanya frontend, jadi backend-nya perlu dibangun. Keputusan final lewat ADR di S5 |
+| Pengguna web & role bisa dikelola juga dari dalam sistem | Ditolak — satu pintu: hanya Super Admin di portal |
 | Super Admin tunggal yang bisa dialihkan | Tidak perlu — boleh lebih dari satu Super Admin |
 | Akun/password berbeda per sistem | Ditolak — satu akun untuk semua sistem, beda hanya role & permission |
 | Mempertahankan 9 role DMS di bawah 4 role standar | Ditolak — 4 role standar menggantikan 9 role DMS |
@@ -181,13 +183,14 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 - ~~OQ-E Super Admin?~~ → Boleh lebih dari satu; pengalihan tidak perlu.
 - ~~OQ-H Hapus pengguna?~~ → Riwayat tetap ada dan tidak bisa hilang/dihapus.
 
+- ~~OQ-E2 Super Admin tambahan?~~ → Memakai 1 slot; Super Admin terakhir tidak boleh dihapus.
+- ~~OQ-F Menambah sistem?~~ → Bisa saat lisensi berjalan (asumsi prorata + habis bersamaan, lihat §4.1).
+- ~~OQ-G Pengguna di dalam sistem?~~ → Tidak; tambah pengguna web & ubah role hanya oleh Super Admin di portal. Driver/Helper di master data DMS.
+- ~~OQ-H2 Hapus pengguna?~~ → Ya, nonaktif di semua sistem sekaligus.
+
 **Masih terbuka**
 - **OQ-N2 Console & Portal:** setuju dengan rekomendasi §8 (satu backend, dua area)?
-- **OQ-E2 Super Admin tambahan:** Super Admin tambahan juga memakai 1 slot? Siapa yang bisa mengangkat Super Admin baru (hanya Super Admin)? Usulan aturan: Super Admin terakhir tidak boleh dihapus, supaya perusahaan tidak kehilangan akses pengelolaan.
-- **OQ-F Menambah sistem di tengah masa lisensi:** contoh — PT CDO membeli lisensi **DMS saja** pada 1 Jan 2027. Pada 1 Jun 2027 mereka juga ingin memakai **ERP**. Apakah ERP bisa ditambahkan ke lisensi yang sedang berjalan (harga prorata, habis bersamaan 1 Jan 2028 seperti slot tambahan), atau harus membeli lisensi baru?
-- **OQ-G Pengelolaan pengguna web di dalam sistem:** contoh — Super Admin portal mengundang Budi ke DMS sebagai **Admin**. (1) Apakah di dalam DMS masih ada menu "Tambah Pengguna" untuk pengguna web (selain Driver/Helper), atau pengguna web **hanya** bisa ditambahkan lewat undangan portal? (2) Jika nanti role Budi di DMS mau diubah jadi **Manager**, perubahannya dilakukan di portal saja, atau boleh juga dari dalam DMS?
-- **OQ-H2 Hapus pengguna:** apakah penghapusan dari portal langsung menonaktifkan pengguna di **semua** sistem sekaligus? (Asumsi saat ini: ya.)
-- **OQ-D2 Role DMS web:** siapa di antara 4 role yang mengajukan permintaan pengiriman, menyetujui di tingkat departemen, dan memvalidasi di Distribution? *(To be continued.)*
+- **OQ-D2 Role DMS web:** siapa di antara 4 role yang mengajukan permintaan pengiriman, menyetujui di tingkat departemen, dan memvalidasi di Distribution? *(To be continued — tidak memblokir brief portal; dibawa ke change entry DMS.)*
 
 ## Change Log
 | Version | Date | Change | By |
@@ -198,3 +201,4 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | 0.4 | 2026-12-09 | Jawaban user: portal ikut hanya baca saat lisensi habis; alur undangan email (kode lisensi + link, email & kode terisi otomatis, pengguna isi nama + password); reset password di portal; DMS web = 4 role standar, aplikasi = Driver & Helper. OQ-B diperjelas dengan contoh perpanjangan; OQ-J..M baru | product-analyst |
 | 0.5 | 2026-12-09 | Jawaban user: slot tambahan co-terminus dengan lisensi utama; Driver/Helper tanpa lisensi/slot dan di luar portal; slot terpakai saat undangan dikirim, undangan bisa dibatalkan; EBP Console untuk pembelian, pembeli langsung jadi Super Admin (1 slot); pengguna lama cukup penugasan baru. OQ-I digantikan OQ-N; OQ-K2, J2 baru | product-analyst |
 | 0.6 | 2026-12-09 | Jawaban user: undangan berlaku 3 hari, kedaluwarsa → slot kembali; slot tambahan prorata; uji coba dicatat manual; akun Driver/Helper dibuat Super Admin, login username + password; boleh >1 Super Admin; riwayat pengguna terhapus permanen ada. Rekomendasi Console + Portal satu backend (§8). OQ-F & G diperjelas dengan contoh; OQ-N2, E2, H2 baru | product-analyst |
+| 0.7 | 2026-12-09 | Jawaban user: Super Admin tambahan pakai slot, Super Admin terakhir tak bisa dihapus; sistem bisa ditambah saat lisensi berjalan; satu pintu — pengguna web & role hanya dikelola Super Admin di portal, Driver/Helper di master data DMS; hapus pengguna nonaktif di semua sistem | product-analyst |
