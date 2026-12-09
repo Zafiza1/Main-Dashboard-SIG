@@ -3,15 +3,25 @@ import TopNavigation from "./components/TopNavigation";
 import BottomInformation from "./components/BottomInformation";
 import SystemDetailPanel from "./components/SystemDetailPanel";
 import UniverseScene from "./components/universe/UniverseScene";
-import { findNode } from "./data/systems";
+import { ERP_NODE, findNode } from "./data/systems";
 
 export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [centerId, setCenterId] = useState<string>(ERP_NODE.id);
   const selectedNode = findNode(selectedId);
+
+  const handleSelect = (id: string | null) => {
+    setSelectedId(id);
+    if (id) setCenterId(id);
+  };
 
   return (
     <div className="universe-bg relative h-full w-full overflow-hidden">
-      <UniverseScene selectedId={selectedId} onSelect={setSelectedId} />
+      <UniverseScene
+        selectedId={selectedId}
+        centerId={centerId}
+        onSelect={handleSelect}
+      />
 
       {/* Top-left brand mark */}
       <div className="pointer-events-none absolute left-5 top-5 z-20 select-none sm:left-8 sm:top-7">
@@ -27,7 +37,10 @@ export default function App() {
       </div>
 
       <TopNavigation />
-      <SystemDetailPanel node={selectedNode} onClose={() => setSelectedId(null)} />
+      <SystemDetailPanel
+        node={selectedNode}
+        onClose={() => setSelectedId(null)}
+      />
       <BottomInformation />
     </div>
   );
