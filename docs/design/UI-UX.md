@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Stage | 4 — UI/UX Design |
-| Version | 0.2 |
+| Version | 0.3 |
 | Author | ui-ux-designer |
-| Inputs | [PRD-0001 v1.1](../requirements/PRD-0001.md) (APR-0002; FR-015..019, FR-044..049, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
+| Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002; v1.1: FR-015..019, FR-044..049; v1.2: resolusi R-03..R-12, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
 | Status | Draft |
 | Approval | Pending — Gate S4 (UX = approval area) |
 | Note | Tidak ada alat Figma/MagicPath dan proyek zero-cost; wireframe disajikan sebagai markdown terstruktur + ASCII (mengikuti preseden `DMS/docs/design/UI-UX.md`). Konversi ke Figma bila akses alat diberikan. Perubahan v0.2 tercatat di §11; hasil silang-periksa UF ada di §9.2. |
@@ -112,6 +112,7 @@ Catatan peran:
 | Empty | Ikon + judul + 1 kalimat sebab + 1 aksi utama (bila peran berhak). Peran yang tidak berhak: hanya penjelasan. |
 | Error | Galat lapangan: teks di bawah field + ringkasan di atas formulir (`role="alert"`, fokus dipindah ke ringkasan, tiap item adalah tautan ke field). Galat halaman/jaringan: kartu "Gagal memuat {objek}" + [Coba lagi] + "Kode referensi: {id}" (tanpa detail teknis). |
 | Hanya baca | Banner (3.0.1) + aksi tulis tampil `aria-disabled` dengan alasan (S32). |
+| Tenant tanpa Super Admin (R-12) | Banner info semua anggota di bawah bilah atas (varian 3.0.1): "Perusahaan Anda sementara tanpa Super Admin — hubungi penjual EBP." Tidak dapat ditutup; hilang otomatis saat akun Super Admin dipulihkan. |
 | Peringatan 30 hari | Banner (3.0.1) tampil di semua halaman Portal, semua peran. |
 | Slot penuh | Pesan inline pada Undang/Aktifkan kembali + tautan "Beli slot tambahan" (S18). |
 | Waktu | Semua waktu "WIB" eksplisit; tanggal panjang di teks, ISO di `<time datetime>`. |
@@ -223,7 +224,7 @@ Format nomor `EBP-YYYYMMDD-NNNN` (FR-015). **Instruksi pembayaran hanya lewat em
 | Loading | Skeleton baris tabel (5 baris). |
 | Empty | "Tidak ada pesanan yang cocok." (filter) / "Belum ada pesanan." |
 | Error | Kartu "Gagal memuat pesanan" + coba lagi. |
-| Lainnya | Status berupa chip ikon+teks: Menunggu pembayaran, Dikonfirmasi, Ditolak, Kedaluwarsa, **Dibatalkan** (oleh Super Admin, FR-016; status baru untuk dikonfirmasi ke arsitek). Paginasi server 25/halaman + pencarian no./perusahaan; tanpa ekspor (FR-047). Tabel -> kartu di <768 px. Default filter "Menunggu pembayaran", urut tertua dulu. Tidak ada kolom/tautan pengguna tenant (§5.1). Tidak ada konsep hanya baca/slot di area ini. |
+| Lainnya | Status berupa chip ikon+teks: Menunggu pembayaran, Dikonfirmasi, Ditolak, Kedaluwarsa, **Dibatalkan** (oleh Super Admin, FR-016; status resmi PRD v1.2). Paginasi server 25/halaman + pencarian no./perusahaan; tanpa ekspor (FR-047). Tabel -> kartu di <768 px. Default filter "Menunggu pembayaran", urut tertua dulu. Tidak ada kolom/tautan pengguna tenant (§5.1). Tidak ada konsep hanya baca/slot di area ini. |
 
 ### S04 Operator — detail pesanan: konfirmasi/tolak — `/operator/pesanan/:id` (O) — FR-003, FR-004, FR-008
 ```
@@ -392,11 +393,11 @@ Tidak bisa mengakses aplikasi? Gunakan kode pemulihan
 | Pemulihan MFA dilakukan Operator EBP       |
 | setelah identitas Anda diverifikasi di     |
 | luar aplikasi. Hubungi Operator EBP:       |
-| {kontak dari konfigurasi}                  |
+| {kontak dari konfigurasi; bukan hardcode}  |
 +--------------------------------------------+
 ```
 - Berhasil dengan kode pemulihan: "Kode pemulihan terpakai. Sisa N kode." + saran daftar ulang MFA di Profil. Error: "Kode pemulihan tidak valid atau sudah dipakai."
-- **Jalur MFA hilang (FR-045)**: tidak ada pemulihan mandiri; pemilik menghubungi Operator (kontak tampil di layar ini, bukan alamat email yang dibangun otomatis), Operator memverifikasi identitas di luar aplikasi dan memakai S07 Tab B. Setelah pulih: login -> **wajib ganti password** (layar "Atur password baru", pola S28 tanpa token) -> **daftar ulang MFA** (S11, kode pemulihan baru) -> Beranda. Pesan di layar pemulihan: "Akun Anda telah dipulihkan. Atur password baru dan daftarkan ulang verifikasi dua langkah."
+- **Jalur MFA hilang (FR-045)**: tidak ada pemulihan mandiri; pemilik menghubungi Operator (kontak tampil di layar ini, bukan alamat email yang dibangun otomatis), Operator memverifikasi identitas di luar aplikasi dan memakai S07 Tab B. Kontak Operator dibaca dari konfigurasi dan SOP verifikasi identitas didefinisikan di S7 (PRD v1.2); layar tidak memodelkan verifikasi. Setelah pulih: login -> **sesi terbatas** yang hanya mengizinkan ganti password ("Atur password baru", pola S28 tanpa token; navigasi lain dikunci, hanya Keluar) -> **daftar ulang MFA** (S11, kode pemulihan baru) -> Beranda. Pesan di layar pemulihan: "Akun Anda telah dipulihkan. Atur password baru dan daftarkan ulang verifikasi dua langkah."
 - Akun Operator yang kehilangan MFA: Admin teknis (di luar aplikasi); layar yang sama menampilkan "Hubungi Admin teknis EBP" pada varian `/operator/masuk`.
 - Bila Super Admin terakhir kehilangan MFA, tenant sementara tanpa Super Admin aktif sampai dipulihkan (FR-045); pengguna biasa melihat banner Beranda biasa, tanpa tindakan baru.
 
@@ -444,7 +445,7 @@ Pembeda (FR-047): nama perusahaan + kota; bila kota juga sama, ditambah ID pende
 | ( ) PT CDO   ( ) PT SIG   [Lanjut]   |
 +--------------------------------------+
 ```
-- Rancangan mengasumsikan **halaman login milik EBP** (pengguna diarahkan dari login sistem ke EBP lalu kembali dengan hasil verifikasi) sehingga password tidak diketik di halaman sistem dan MFA/pemilih tenant bisa tampil (FR-023 a, d). Bila ADR S5 memilih kanal lain, layar ini disesuaikan (§9.2 R-03). Akun Super Admin tanpa MFA yang login lewat sistem diarahkan ke S11 di EBP lebih dulu (FR-023d).
+- **Halaman login milik EBP per sistem** (PRD v1.2; final di ADR S5): pengguna diarahkan dari sistem ke EBP lalu kembali dengan hasil verifikasi; password dan MFA **selalu diketik ulang** di sini (tidak ada pelewatan karena sesi portal sudah ada), password tidak pernah diketik di halaman sistem (FR-023 a, d). Judul layar memuat nama sistem agar pengguna tahu konteksnya. Akun Super Admin tanpa MFA yang login lewat sistem diarahkan ke S11 di EBP lebih dulu (FR-023d).
 - Daftar perusahaan hanya muncul **setelah** kredensial valid dan hanya tenant yang punya penugasan di sistem itu; bila hanya satu, dilewati (FR-023).
 - Gagal: "Email atau password salah." (sama dengan S10, tanpa daftar tenant). Valid tetapi tanpa penugasan: "Anda tidak memiliki akses ke sistem ini." Layanan verifikasi mati: "Layanan tidak dapat diverifikasi saat ini. Coba lagi nanti." (fail closed). Role perlu ditinjau (FR-050): "Role Anda di sistem ini perlu ditinjau. Hubungi Super Admin."
 - Kode sistem tidak terdaftar: halaman 404 umum (tidak ada pengalihan terbuka).
@@ -527,7 +528,7 @@ Dialog Batalkan pesanan (FR-016; hanya slot/sistem/perpanjangan Menunggu pembaya
   [ Kembali ]  [ Ya, batalkan pesanan ]      -> status "Dibatalkan"; tombol Perpanjang aktif lagi
 ```
 - Pembatalan pesanan **tidak** untuk pesanan lisensi baru (pembeli belum punya akun; kedaluwarsa 14 hari).
-- Pembatalan saat hanya baca: **diizinkan** sesuai SYSTEM-FLOW UF-19/UF-26. Pesanan slot/sistem sudah Kedaluwarsa otomatis saat habis (§7.0), sehingga praktis hanya perpanjangan tertunda yang dapat dibatalkan; setelah itu tombol Perpanjang aktif lagi. Catatan: daftar izin FR-010 di PRD tidak menyebut pembatalan pesanan (lihat §9.2 R-07).
+- Pembatalan saat hanya baca: **diizinkan** sesuai SYSTEM-FLOW UF-19/UF-26. Pesanan slot/sistem sudah Kedaluwarsa otomatis saat habis (§7.0), sehingga praktis hanya perpanjangan tertunda yang dapat dibatalkan; setelah itu tombol Perpanjang aktif lagi. Status "Dibatalkan" resmi dan pembatalan saat hanya baca diizinkan (PRD v1.2).
 - Meter slot: batang + teks "5 dari 7" (tidak hanya warna); >=85% amber, penuh = rose + ikon.
 - Tidak ada aksi hapus lisensi/slot di UI (FR-009).
 - "Perpanjang" dinonaktifkan **dengan alasan** bila sudah ada pesanan perpanjangan tertunda (FR-007): "Perpanjangan sudah diajukan dan menunggu konfirmasi."
@@ -706,7 +707,7 @@ Angkat Super Admin  (butuh autentikasi ulang)
 Cabut Super Admin  (butuh autentikasi ulang; FR-019)
   "Cabut status Super Admin dari Sari W.?"
   - Penugasan otomatis Super Admin di SEMUA sistem akan dicabut seluruhnya.
-  - Pilih penugasan baru untuk Sari W. (opsional, bisa kosong):
+  - Pilih penugasan baru untuk Sari W. (opsional; **boleh dikosongkan**, PRD v1.2):
       [ ] DMS   Role [ Admin v ]     [ ] ERP   Role [ pilih v ]   (role dari katalog)
   - Slot tidak berubah. Semua Super Admin lain diberi tahu.
   Password Anda *  [______]   Kode MFA *  [ _ _ _ _ _ _ ]
@@ -839,8 +840,8 @@ Ganti password (dialog): Password lama * | Password baru * | Ulangi *
    "Setelah diganti, semua sesi Anda di semua perusahaan dan sistem diakhiri
     dan Anda menerima email pemberitahuan."
 Ubah email (dialog): Email baru * | Password * | Kode MFA (bila aktif)
-   Setelah kirim: "Kami mengirim tautan konfirmasi ke email baru. Email berubah
-   setelah tautan dibuka. Email lama akan diberi tahu."
+   Setelah kirim (SELALU sama, FR-048 v1.2): "Bila email dapat dipakai, kami telah mengirim
+   tautan konfirmasi ke email baru. Email berubah setelah tautan dibuka; email lama diberi tahu."
    Status tertunda: "Perubahan ke baru@x.id menunggu konfirmasi."  [Batalkan]
 ```
 - Berlaku di semua tenant akun; kartu "Berlaku untuk semua perusahaan Anda".
@@ -854,13 +855,13 @@ Waktu (WIB)        Peristiwa                 IP          Perangkat
 05 Des 09:00       Password diganti          10.x.x.x    Chrome - Windows
                                          [< 1 2 >] 25 / halaman
 ```
-  Jenis peristiwa: login, ganti password/email, MFA, sesi (tanpa password/token). Hanya entri **tingkat-akun**; entri tenant ada di S31 untuk Super Admin. Loading: skeleton; Empty: "Belum ada aktivitas."; Error: gagal muat + coba lagi; Read-only: tetap tampil; tanpa ekspor.
+  Jenis peristiwa: login, ganti password/email, MFA, sesi (tanpa password/token). **Login gagal ditampilkan kepada pemilik dengan waktu dan IP** (PRD v1.2); baris login gagal diberi ikon+teks dan tautan "Bukan Anda? Ganti password". Hanya entri **tingkat-akun**; entri tenant ada di S31 untuk Super Admin. Loading: skeleton; Empty: "Belum ada aktivitas."; Error: gagal muat + coba lagi; Read-only: tetap tampil; tanpa ekspor.
 
 | Status | Perilaku |
 |---|---|
 | Loading | Skeleton field. |
 | Empty | -- |
-| Error | Password lama salah: "Password lama tidak sesuai." Email baru sudah dipakai: pesan **netral** "Email ini tidak dapat dipakai. Coba email lain." (tidak membocorkan akun lain; tidak ada email konfirmasi dikirim, FR-048). Password baru lemah: pesan S28. |
+| Error | Password lama salah: "Password lama tidak sesuai." Email baru sudah dipakai akun lain: **tidak ada galat** — pesan seragam yang sama dengan sukses ("Bila email dapat dipakai, kami telah mengirim tautan konfirmasi…"); email konfirmasi tidak dikirim (FR-048 v1.2; tidak membocorkan akun lain). Password baru lemah: pesan S28. |
 | Read-only | Seluruh isi **tetap aktif** (FR-010 mengizinkan ubah nama, password, email, MFA). Tidak ada banner pembatas di halaman ini selain banner global. |
 | 30 hari / slot | Banner global saja. |
 
@@ -958,7 +959,8 @@ Halaman hasil: "Email Anda telah diperbarui ke baru@x.id. Silakan masuk lagi." /
 | Tautan undangan kedaluwarsa/terpakai/dibatalkan/tidak valid (FR-033) | "Tautan undangan tidak valid atau sudah tidak berlaku. Minta Super Admin perusahaan Anda mengirim undangan baru." |
 | Undangan terkirim — email baru atau sudah punya akun di tenant lain (FR-061) | "Undangan dikirim ke {email}." |
 | Super Admin mencoba ubah email pengguna (FR-025; tanpa menyebut tenant lain) | "Email tidak dapat diubah oleh Super Admin. Untuk koreksi, hapus pengguna lalu undang email yang benar." |
-| Email baru sudah dipakai saat ubah email sendiri (FR-048) | "Email ini tidak dapat dipakai. Coba email lain." |
+| Ubah email sendiri — email baru dapat dipakai atau tidak (FR-048 v1.2) | "Bila email dapat dipakai, kami telah mengirim tautan konfirmasi ke email baru." |
+| Banner tenant tanpa Super Admin, semua anggota (FR-045 v1.2) | "Perusahaan Anda sementara tanpa Super Admin — hubungi penjual EBP." |
 | Login sistem gagal sebelum kredensial valid (FR-023) | "Email atau password salah." (tanpa daftar tenant) |
 | Akun tanpa tenant (FR-028) | "Anda belum terdaftar di perusahaan mana pun." |
 
@@ -1302,7 +1304,21 @@ Desain tidak mengubah perilaku PRD. Tiap T-xx dari v0.1 ditandai **Selesai** (de
 | T-22 | Slot terpakai termasuk aktivasi ulang tertunda | Selesai | FR-011 | S17 |
 | T-23 | Bahasa nama/deskripsi sistem | Selesai | FR-046/NFR-015: dari registrasi sistem | S16 |
 
-### 9.2 Temuan baru v0.2 (Terbuka untuk product-analyst / arsitek)
+### 9.2 Resolusi temuan v0.2 (PRD v1.2)
+Semua **Selesai**. Terbuka tersisa hanya T-17 (anti-bot, ADR S5) dan T-18 (harga, OQ-01) di 9.1.
+| ID | Status | Resolusi PRD v1.2 | Diterapkan di |
+|---|---|---|---|
+| R-03 | Selesai | Halaman login EBP per sistem; password + MFA selalu diketik ulang (final di ADR S5) | S15 |
+| R-05 | Selesai | Dialog cabut Super Admin boleh dikosongkan | S23 |
+| R-06 | Selesai | Pesan seragam "Bila email dapat dipakai, kami telah mengirim tautan konfirmasi" | S29, 4.1 |
+| R-07 | Selesai | Pembatalan pesanan diizinkan saat hanya baca | S17, S32 |
+| R-08 | Selesai | Status "Dibatalkan" resmi | S03, S17 |
+| R-09 | Selesai | Kontak Operator dari konfigurasi; SOP verifikasi di S7 | S13 |
+| R-10 | Selesai | Sesi terbatas: hanya ganti password, lalu daftar ulang MFA | S13 |
+| R-11 | Selesai | Pemilik melihat login gagal dengan waktu dan IP | S29 |
+| R-12 | Selesai | Banner semua anggota: "Perusahaan Anda sementara tanpa Super Admin — hubungi penjual EBP" | 3.0, 4.2 |
+
+#### Teks asli temuan v0.2 (arsip; sudah digantikan tabel di atas)
 | ID | Temuan | Usulan |
 |---|---|---|
 | R-03 | Kanal kredensial login-sistem (UF-15 langkah 2) belum ditetapkan; S15 mengasumsikan halaman login milik EBP. Bila password diketik di halaman sistem, sistem melihat plaintext walau tidak menyimpannya, dan MFA/pemilih tenant sulit ditampilkan. | ADR S5 memilih redirect ke halaman EBP (authorization-code); catat di FR-023 |
@@ -1343,7 +1359,7 @@ Desain tidak mengubah perilaku PRD. Tiap T-xx dari v0.1 ditandai **Selesai** (de
 | T-23 | UI portal sekarang berbahasa Inggris dan teks status "mockup only"; data `systems.ts` (nama/deskripsi/kategori) berbahasa Inggris. NFR-015 mewajibkan Indonesia: siapa pemilik terjemahan deskripsi sistem terdaftar (registrasi FR-054)? | NFR-015 | Deskripsi diterjemahkan oleh pemilik sistem | Tetapkan kolom bahasa pada registrasi sistem |
 
 ### 9.4 Review S3 (ui-ux-designer)
-Silang-periksa layar v0.2 terhadap UF di SYSTEM-FLOW v0.2 (draf arsitek; SYSTEM-FLOW **tidak diubah** oleh dokumen ini). Status: **Selesai** = layar dan UF sejalan; **Terbuka** = butuh keputusan/pembaruan pihak lain.
+Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah** oleh dokumen ini; arsitek sedang memperbarui ke v0.3). Status: **Selesai** = layar dan UF sejalan; **Terbuka** = menunggu pembaruan SYSTEM-FLOW v0.3 (keputusan PRD v1.2 sudah diterapkan di UI, sehingga butir "Terbuka" berikut kini hanya tinggal penyelarasan dokumen flow: baris 2, 10, 11, 13, 15, 17, 21, 25 = R-03/05/07/08/10/12 sudah final di PRD).
 
 | # | UF | Layar | Pemeriksaan | Status |
 |---|---|---|---|---|
@@ -1391,4 +1407,5 @@ Silang-periksa layar v0.2 terhadap UF di SYSTEM-FLOW v0.2 (draf arsitek; SYSTEM-
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-09 | ui-ux-designer | Draf awal dari PRD-0001 v1.0; SYSTEM-FLOW belum tersedia. |
+| 0.3 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.2: R-03..R-12 Selesai (S15 halaman login EBP per sistem dengan password+MFA diketik ulang; S13 kontak dari konfigurasi + sesi terbatas ganti password; S23 cabut Super Admin boleh kosong; S29 pesan ubah email seragam dan login gagal + IP tampil; S17/S32 pembatalan pesanan saat hanya baca, status Dibatalkan resmi; banner tenant tanpa Super Admin di 3.0 dan 4.2). Terbuka tersisa: T-17, T-18. |
 | 0.2 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.1 (FR-015..019, FR-044..049, FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis) dan keputusan user: S07 nonaktifkan/pulihkan akun & MFA (email persis, seluruh akun); jalur MFA hilang (S13); kirim ulang aktivasi publik (S26); hanya baca: batal diizinkan, kirim ulang ditolak (S21, S32); dialog cabut Super Admin (S23); batalkan pesanan (S17); aktivitas akun pindah ke Profil (S29, S30); paginasi tanpa ekspor dan pembeda tenant (S14, S19, S31); pusat 3D netral (S16); peringatan idle (3.0); Admin teknis tanpa UI di M1; §7 ke WCAG 2.2; §8 traceability FR-015..019/044..049; §9 menjadi tabel resolusi + Review S3 terhadap SYSTEM-FLOW v0.2. |
