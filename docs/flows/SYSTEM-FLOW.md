@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Stage | 3 — System Flow Design |
-| Version | 0.1 |
+| Version | 0.2 |
 | Author | system-architect |
-| Inputs | [PRD-0001 v1.0](../requirements/PRD-0001.md) (APR-0002), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
+| Inputs | [PRD-0001 v1.1](../requirements/PRD-0001.md) (APR-0002 + klarifikasi §7.6), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
 | Status | Draft |
 
 ## 0. Konvensi dan Batasan Dokumen
@@ -13,19 +13,19 @@
 - Mekanisme yang oleh PRD ditunda ke S5 (verifikasi login sistem, propagasi pencabutan ≤60 detik, serialisasi konkurensi, penyimpanan token, isolasi data, dst.) ditulis abstrak dan diberi label **"Mekanisme ditetapkan ADR S5"**.
 - Semua tanggal/batas waktu mengikuti PRD §7.0 (WIB, status kedaluwarsa dihitung dari stempel waktu, bukan dari job terjadwal). Diagram tidak mengulang rumus; rujuk §7.0.
 - **Sinkron** = pemanggil menunggu hasil; **Async** = dikirim lewat antrian/pekerjaan latar, hasil tidak ditunggu. Pada sequence diagram, panah `->>` = sinkron dan `-)` = async.
-- Bagian yang tidak jelas atau saling bertentangan di PRD **tidak diubah diam-diam**; asumsi S3 ditandai `[Asumsi S3 → T-xx]` dan dicantumkan di §8 "Temuan untuk product-analyst".
-- Slot terpakai = anggota aktif + undangan tertunda (FR-011, FR-031) + aktivasi ulang tertunda (FR-043).
+- Bagian yang tidak jelas atau saling bertentangan di PRD **tidak diubah diam-diam**; temuan dicantumkan di §8 "Temuan untuk product-analyst". Pada v0.2 semua asumsi S3 sebelumnya diganti aturan PRD v1.1 (§7.6 FR-015..019, FR-044..049 dan perubahan FR-010/011/023/031/051/053, NFR-021).
+- Slot terpakai = anggota aktif + undangan tertunda + aktivasi ulang tertunda (FR-011, FR-031, FR-043).
 
 ## 1. Actors
 | Actor | Type (human/system) | Description |
 |---|---|---|
 | Calon pembeli | human | Perwakilan perusahaan, publik, belum punya akun. Mengajukan pembelian lisensi baru (FR-001). |
-| Operator EBP | human | Staf internal penjual. Konfirmasi/tolak pesanan, kelola harga, nonaktifkan akun karena insiden. Area terpisah, MFA wajib (FR-014, FR-026). Tidak melihat data pengguna/penugasan tenant. |
+| Operator EBP | human | Staf internal penjual. Konfirmasi/tolak pesanan, kelola harga, nonaktifkan dan pulihkan akun (termasuk MFA) setelah verifikasi identitas (FR-045). Area terpisah, MFA wajib (FR-014, FR-026). Tidak melihat data pengguna/penugasan tenant. |
 | Super Admin | human | Pembeli otomatis atau pengguna yang diangkat. Kelola pengguna, undangan, penugasan, lisensi (tenant sendiri). Memegang role "Super Admin" di semua sistem berlisensi (FR-021). MFA wajib. |
 | Pengguna web | human | Karyawan tenant. Satu akun dapat menjadi anggota banyak tenant (FR-061). |
 | Pemilik akun (peran sementara) | human | Penerima undangan/aktivasi ulang/reset password yang belum atau sedang tidak login. |
 | Driver / Helper (aplikasi) | human | Akun master data DMS, tidak memakai slot, hanya lewat endpoint aplikasi (FR-041, FR-055). |
-| Operator teknis | human | Menerima peringatan antrian gagal sinkronisasi, mencabut/merotasi kredensial mesin (FR-052, FR-054). Peran ini belum ada di matriks §5.1 → T-12. |
+| Admin teknis EBP | human | Staf teknis internal; akun dibuat di luar aplikasi. Registrasi sistem & kredensial mesin, antrian gagal, sinkronisasi penuh, pendaftaran sistem baru ke daftar harga, pemulihan akun Operator (FR-046, FR-052, FR-054, FR-045). **Tanpa** akses data bisnis tenant. |
 | Sistem terintegrasi (mis. DMS) | system | Menyediakan katalog role, menerima penugasan, meminta verifikasi login ke EBP, menegakkan hanya baca dan isolasi tenant. |
 | Server email (SMTP) | system | Pengirim email transaksional (NFR-018). |
 | Waktu/penjadwal | system | Pemicu berbasis waktu: kedaluwarsa pesanan/undangan/aktivasi ulang, pengingat 30/7/1 hari, retry sinkronisasi. Status tetap dihitung dari stempel waktu. |
@@ -96,8 +96,8 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   2. Console menampilkan total harga dari daftar harga saat ini sebelum pengajuan.
   3. Lolos tantangan anti-bot dan batas laju (≤5 pesanan/jam/IP, ≤3/hari/email) (NFR-022).
   4. Server memvalidasi ulang dan mencatat pesanan **Menunggu pembayaran** dengan harga terkunci (FR-013).
-  5. Email ringkasan dikirim async. Respons identik untuk email/perusahaan baru atau sudah terdaftar (FR-002).
-  6. Penjadwal: pesanan tak dikonfirmasi 14 hari → Kedaluwarsa (ST-01).
+  5. Pesanan diberi nomor `EBP-YYYYMMDD-NNNN`. Email ringkasan dikirim async berisi nomor pesanan, rincian harga, dan instruksi pembayaran (rekening tujuan, batas 14 hari); tidak ada halaman status pesanan publik (FR-015). Respons identik untuk email/perusahaan baru atau sudah terdaftar (FR-002).
+  6. Penjadwal: pesanan **lisensi baru** tak dikonfirmasi 14 hari → Kedaluwarsa (ST-01). Batas 14 hari hanya untuk pesanan lisensi baru (FR-016).
 - Success outcome: Pesanan Menunggu pembayaran; belum ada tenant/lisensi.
 - Failure paths: Input tidak valid → pesan validasi; batas laju/anti-bot gagal → ditolak; SMTP gagal → email dicoba ulang, pesanan tetap sah.
 
@@ -113,17 +113,17 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Success outcome: Tenant aktif; satu pesanan menghasilkan tepat satu tenant.
 - Failure paths: Referensi sudah dipakai → ditolak; pesanan sudah Dikonfirmasi/Ditolak/Kedaluwarsa → ditolak; dua Operator bersamaan → satu berhasil (NFR-013); non-Operator → 401/403.
 
-### UF-03: Aktivasi akun Super Admin pembeli
+### UF-03: Aktivasi akun Super Admin pembeli (akun baru atau akun yang sudah ada)
 - Actor: Pembeli (calon Super Admin)
 - Trigger: Email aktivasi (link sekali pakai 72 jam).
 - Steps:
-  1. Buka link; server memverifikasi token (hash, waktu terbit+72 jam, belum dipakai) (NFR-004).
-  2. Atur password (≥12 karakter, tidak bocor, NFR-002).
-  3. Wajib daftar TOTP + simpan kode pemulihan sebelum fitur lain (FR-026).
+  1. Buka link; halaman aktivasi tampil **sama** untuk email baru dan email yang sudah punya akun EBP; server memverifikasi token (hash, waktu terbit+72 jam, belum dipakai) (NFR-004) lalu menentukan alur (FR-017, pola FR-033).
+  2. Akun baru: atur password (≥12 karakter, tidak bocor, NFR-002). Akun sudah ada (mis. anggota tenant lain): aktivasi dengan **login password (+MFA bila aktif)**, tanpa password baru; sesi harus beremail sama dengan email pembeli.
+  3. Wajib daftar TOTP + simpan kode pemulihan sebelum fitur lain bila belum punya MFA (FR-026).
   4. Masuk portal sebagai Super Admin; semua ikon sistem berlisensi tampil.
-  5. Bila link kedaluwarsa: Super Admin/pembeli meminta kirim ulang; link baru membatalkan link lama (FR-004). Boleh saat hanya baca (FR-010).
+  5. Link kedaluwarsa menampilkan tombol **kirim ulang publik** (tanpa sesi, respons seragam) dengan email pembeli; bila email cocok pesanan, token baru terbit dan token lama batal (FR-004, FR-017). Diizinkan saat hanya baca (FR-010).
 - Success outcome: Akun aktif, password + MFA terpasang.
-- Failure paths: Token kedaluwarsa/terpakai/diganti → pesan seragam; password lemah → validasi. Pembeli yang emailnya sudah punya akun EBP → belum didefinisikan `[Asumsi S3 → T-01]`; pembeli yang belum punya password tidak punya sesi untuk meminta kirim ulang `[→ T-02]`.
+- Failure paths: Token kedaluwarsa/terpakai/diganti → pesan seragam; password lemah → validasi; kirim ulang dibatasi laju (NFR-003) dan tidak mengungkap apakah email terdaftar.
 
 ### UF-04: Pengajuan slot atau sistem tambahan (prorata)
 - Actor: Super Admin; Operator (konfirmasi)
@@ -134,7 +134,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   3. Hitung harga prorata (FR-008): sisa hari inklusif dari tanggal pengajuan sampai tanggal habis, pembulatan ke atas satu kali pada total, tidak melebihi harga setahun; harga **dikunci** pada tanggal pengajuan.
   4. Pesanan tambahan **Menunggu pembayaran**.
   5. Operator mengonfirmasi (ref unik). Satu transaksi: slot bertambah / sistem masuk lisensi, berakhir bersamaan lisensi utama. Penugasan otomatis "Super Admin" untuk sistem baru ke semua Super Admin; sinkronisasi async.
-  6. Bila lisensi habis atau perpanjangan dikonfirmasi sebelum pesanan ini dikonfirmasi → pesanan otomatis Kedaluwarsa (§7.0); ajukan ulang dengan harga baru.
+  6. Bila lisensi habis atau perpanjangan dikonfirmasi sebelum pesanan ini dikonfirmasi → pesanan otomatis Kedaluwarsa (§7.0); ajukan ulang dengan harga baru. Konfirmasi dengan stempel waktu ≥ 00:00:00 WIB hari hanya baca diperlakukan sebagai setelah habis (FR-016). Tidak ada batas 14 hari untuk pesanan ini. Super Admin dapat membatalkan pesanan tertunda miliknya (UF-26).
 - Success outcome: Total slot/sistem bertambah, Console menampilkan ringkasan baru (FR-011).
 - Failure paths: Jumlah ≤0 → ditolak; tenant hanya baca → ditolak; harga tidak terpengaruh perubahan harga setelah pengajuan; tidak ada aksi hapus slot/lisensi (CR-01).
 
@@ -143,9 +143,9 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Trigger: Peringatan 30 hari (tombol perpanjang) atau banner hanya baca.
 - Steps:
   1. Ajukan perpanjangan 1 tahun untuk semua sistem dan semua slot. Diizinkan juga saat hanya baca (FR-010).
-  2. Ditolak bila sudah ada pesanan perpanjangan tertunda (FR-007). Boleh bersamaan dengan pesanan slot/sistem tertunda.
+  2. Ditolak bila sudah ada pesanan perpanjangan tertunda (FR-007). Boleh bersamaan dengan pesanan slot/sistem tertunda. Pesanan perpanjangan tertunda dapat dibatalkan Super Admin (UF-26); tidak ada batas 14 hari (FR-016).
   3. Operator konfirmasi (ref unik). Satu transaksi: masa baru mulai hari setelah tanggal habis bila konfirmasi ≤ hari habis, atau tanggal konfirmasi bila sesudahnya; pesanan slot/sistem tertunda → Kedaluwarsa; tenant → Aktif; audit.
-  4. Async: status lisensi (tanggal habis baru) dikirim ke semua sistem; tenant normal kembali ≤5 menit (FR-010) `[→ T-09]`.
+  4. Async: status lisensi (tanggal habis baru) didorong ke semua sistem; sistem juga **menarik** status dari EBP berkala ≤5 menit sehingga tenant normal kembali ≤5 menit walau dorongan tertunda (FR-010, FR-053; SD-06).
   5. Peringatan hilang; pengingat dihitung ulang dari tanggal habis baru.
 - Success outcome: Lisensi diperpanjang tanpa jeda bila dikonfirmasi tepat waktu.
 - Failure paths: Perpanjangan kedua tertunda → ditolak; pesanan kedaluwarsa 14 hari → harus diajukan ulang.
@@ -160,14 +160,14 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   4. Dalam transaksi serial per tenant: slot terpakai < total? lalu buat undangan (token + kode lisensi undangan, 72 jam, terikat email) dan hitung 1 slot sejak dikirim (FR-031, FR-032, NFR-013).
   5. Email undangan async; audit; sinkronisasi **tidak** dikirim sampai undangan diterima.
 - Success outcome: Undangan **Tertunda**, slot terpakai +1.
-- Failure paths: Slot penuh → ditolak + tawaran UF-04; sistem tak berlisensi / role di luar katalog → ditolak; dua Super Admin bersamaan pada slot terakhir → tepat satu berhasil. Kirim ulang undangan belum didefinisikan rinci `[→ T-06]`.
+- Failure paths: Slot penuh → ditolak + tawaran UF-04; sistem tak berlisensi / role di luar katalog → ditolak; dua Super Admin bersamaan pada slot terakhir → tepat satu berhasil; email berstatus aktivasi ulang tertunda → ditolak dan diarahkan ke undangan tersebut (FR-018). Kirim ulang: UF-28.
 
 ### UF-07: Terima undangan — akun baru
 - Actor: Pemilik email undangan
 - Trigger: Link undangan.
 - Steps:
   1. Halaman awal **sama** untuk akun baru dan lama (FR-033); server memverifikasi token (hash, status Tertunda, waktu terbit+72 jam).
-  2. Server memutuskan alur: email belum punya akun → form dengan email dan kode terisi, tidak dapat diubah.
+  2. Server memutuskan alur: email belum punya akun → form dengan email dan kode terisi, tidak dapat diubah. Setelah token terverifikasi, langkah 2 boleh menampilkan nama tenant pengundang serta sistem/role yang ditugaskan (FR-048).
   3. Pengguna isi nama + password (≥12, tidak bocor). Server memverifikasi ulang token, kode, email (nilai berubah → ditolak).
   4. Satu transaksi: undangan→Diterima (sekali pakai, aman terhadap submit ganda), akun dibuat, keanggotaan Aktif, penugasan dibuat; audit.
   5. Async: penugasan dikirim ke sistem (FR-051). Ikon sistem tampil setelah login (UF-14). Wajib MFA hanya bila ia Super Admin (FR-026).
@@ -192,8 +192,9 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   1. Batal: hanya undangan **Tertunda**; transaksi: undangan→Dibatalkan, slot kembali seketika, link tidak berlaku, audit (FR-034).
   2. Kedaluwarsa: status dihitung dari stempel waktu; undangan yang mencapai batas tepat (waktu sekarang = terbit+72 jam) sudah tidak dihitung sebagai slot dan tidak dapat dipakai, walau job pembersih belum berjalan (FR-035). Job hanya menulis status & audit "kedaluwarsa".
   3. Super Admin dapat mengirim undangan baru ke email yang sama (token + kode baru; yang lama ditolak).
+  4. Pembatalan undangan/aktivasi ulang tertunda **diizinkan saat hanya baca** (membebaskan slot); undangan baru dan kirim ulang tidak (FR-010).
 - Success outcome: Slot kembali; riwayat undangan tersimpan.
-- Failure paths: Batal pada undangan Diterima/Kedaluwarsa → ditolak; batal bersamaan dengan terima → tepat satu menang, slot konsisten (NFR-013). Batal saat hanya baca tidak disebut PRD `[→ T-06]`.
+- Failure paths: Batal pada undangan Diterima/Kedaluwarsa → ditolak; batal bersamaan dengan terima → tepat satu menang, slot konsisten (NFR-013).
 
 ### UF-10: Tambah penugasan, ubah role, cabut penugasan
 - Actor: Super Admin
@@ -223,10 +224,10 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Trigger: Pengguna yang dihapus perlu kembali, atau undangan ke email bekas anggota diarahkan ke sini.
 - Steps:
   1. `[RO]` Ditolak saat hanya baca.
-  2. Cocokkan berdasarkan **id akun** (bukan email); pilih ulang penugasan (tanpa penugasan & status Super Admin lama) `[Asumsi S3 → T-05]`.
-  3. Transaksi serial per tenant: slot terpakai < total? keanggotaan→**Aktivasi ulang tertunda**, slot +1 sejak dikirim, token 72 jam; email menyebut nama tenant pengundang (FR-043).
+  2. Cocokkan berdasarkan **id akun** (bukan email). Super Admin **memilih penugasan saat mengirim** (tanpa penugasan & status Super Admin lama); penugasan dibuat **saat diterima** (FR-018, FR-043).
+  3. Transaksi serial per tenant: slot terpakai < total? keanggotaan→**Aktivasi ulang tertunda**, slot +1 sejak dikirim, token 72 jam; email menyebut nama tenant pengundang (FR-043). Undangan baru ke email ini ditolak dan diarahkan ke aktivasi ulang tertunda (FR-018).
   4. Pemilik akun menerima dengan autentikasi: verifikasi email + password baru; atau cukup login (+MFA) bila akun masih aktif di tenant lain.
-  5. Diterima → keanggotaan Aktif, penugasan dibuat, riwayat lama tersambung; sinkronisasi async.
+  5. Diterima → keanggotaan Aktif, penugasan dibuat dari pilihan Super Admin, riwayat lama tersambung; sinkronisasi async. Diterima saat hanya baca diizinkan bila dikirim sebelum habis (FR-010); dibatalkan Super Admin diizinkan.
   6. Tidak diterima 72 jam → slot kembali, tetap Dihapus.
 - Success outcome: Anggota aktif kembali di tenant ini.
 - Failure paths: Slot penuh → ditolak; reaktivasi dan undangan bersamaan → satu berhasil, 1 slot; bekas Super Admin tidak otomatis Super Admin.
@@ -236,11 +237,11 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Trigger: Pergantian pengelola tenant.
 - Steps:
   1. `[RO]` Ditolak saat hanya baca.
-  2. Angkat: pilih pengguna aktif; autentikasi ulang pelaku (FR-040); transaksi: tandai Super Admin portal, penugasan otomatis "Super Admin" ke semua sistem, slot terpakai tidak berubah; semua Super Admin lain diberi tahu (email); pengguna terangkat wajib MFA pada akses berikutnya (FR-026).
-  3. Cabut atau hapus Super Admin (UF-11): transaksi serial per tenant memeriksa jumlah Super Admin portal aktif setelah operasi ≥1; hanya Super Admin portal yang dihitung, bukan pemegang role "Super Admin" katalog sistem.
+  2. Angkat: pilih pengguna aktif; autentikasi ulang pelaku (FR-040); transaksi: tandai Super Admin portal, penugasan otomatis "Super Admin" ke semua sistem, slot terpakai tidak berubah; semua Super Admin lain diberi tahu (email); **sesi pengguna terangkat diakhiri** agar login ulang dan ia wajib mendaftar MFA sebelum memakai fitur apa pun; ia sudah dihitung untuk aturan minimal 1 (FR-019, FR-026). Siklus penugasan otomatis: UF-29.
+  3. Cabut status Super Admin: dialog pencabutan meminta Super Admin memilih penugasan baru untuk pengguna itu; penugasan otomatis dicabut seluruhnya (FR-019). Hapus Super Admin (UF-11): transaksi serial per tenant memeriksa jumlah Super Admin portal aktif setelah operasi ≥1; hanya Super Admin portal yang dihitung, bukan pemegang role "Super Admin" katalog sistem.
   4. Sinkronisasi penugasan async.
 - Success outcome: Tenant selalu punya ≥1 Super Admin portal aktif.
-- Failure paths: Operasi yang membuat 0 Super Admin → ditolak "minimal 1"; dua Super Admin saling mencabut bersamaan → tepat satu berhasil (NFR-013). Nasib penugasan otomatis setelah dicabut tidak didefinisikan `[→ T-08]`; Operator menonaktifkan Super Admin terakhir `[→ T-04]`.
+- Failure paths: Operasi yang membuat 0 Super Admin → ditolak "minimal 1"; dua Super Admin saling mencabut bersamaan → tepat satu berhasil (NFR-013). Pengecualian tunggal atas "minimal 1": Operator menonaktifkan akun Super Admin terakhir karena insiden → tenant sementara tanpa Super Admin aktif sampai akun dipulihkan (UF-27, FR-045).
 
 ### UF-14: Login portal dengan MFA dan pemilih tenant
 - Actor: Pengguna web / Super Admin / Operator
@@ -252,7 +253,8 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   4. Keanggotaan aktif: 0 → pesan "Anda belum terdaftar di perusahaan mana pun", tanpa ikon; 1 → langsung masuk; >1 → pilih tenant (FR-028).
   5. Konteks tenant dikirim eksplisit di tiap permintaan; setiap aksi sensitif memeriksa keanggotaan & status Super Admin pada tenant terpilih.
   6. Portal menampilkan ikon: lisensi tenant ∩ penugasan (Super Admin: semua sistem berlisensi) (FR-021) dan peringatan lisensi (UF-18).
-  7. Pindah tenant tanpa login ulang; tidak mengakhiri sesi sistem tenant lain.
+  7. Pindah tenant tanpa login ulang; tidak mengakhiri sesi sistem tenant lain. Pemilih tenant menampilkan nama perusahaan + kota/ID pendek sebagai pembeda (FR-047).
+  8. Peringatan sesi idle tampil 2 menit sebelum batas 30 menit dengan tombol "Tetap masuk" yang memperpanjang sesi idle (FR-049). Scene 3D portal berpusat pada inti EBP netral; semua sistem (termasuk ERP) tampil sebagai node orbit sesuai FR-021 (FR-049).
 - Success outcome: Sesi portal dengan tenant terpilih.
 - Failure paths: Password/TOTP salah → respons seragam, penundaan bertahap; akun dihapus dari semua tenant tetap bisa login; idle/absolut habis → login ulang; id tenant bukan miliknya → ditolak.
 
@@ -263,7 +265,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   1. Portal mengarahkan **hanya** ke URL login sistem yang terdaftar (tidak ada parameter tujuan bebas) (FR-022).
   2. Di sistem, pengguna memasukkan email + password EBP (kanal kredensial: Mekanisme ditetapkan ADR S5).
   3. Sistem meminta verifikasi ke EBP dengan kredensial mesin sistem (FR-054). EBP **satu-satunya** yang memverifikasi password; sistem tidak menyimpan, men-hash, atau mencatat password (FR-023a).
-  4. EBP menerapkan batas laju bersama portal (NFR-003), lalu MFA bila akun wajib MFA `[→ T-03]`.
+  4. EBP menerapkan batas laju bersama portal (NFR-003), lalu **menerapkan MFA** bagi akun yang wajib MFA sehingga MFA tidak dapat dilewati lewat login sistem (FR-023d).
   5. EBP mencari tenant dengan keanggotaan aktif, tenant aktif/hanya baca, dan penugasan aktif di sistem ini. 0 → "tidak memiliki akses"; 1 → lanjut; >1 → **pilih tenant di EBP**, hanya tenant yang relevan, daftar tidak tampil sebelum kredensial valid.
   6. Hasil verifikasi memuat tepat satu tenant dan satu penugasan (role), berumur singkat (≤5 menit, sekali pakai bila memakai token; mekanisme ditetapkan ADR S5). Sistem menerima klaim tenant hanya dari EBP dan hanya bila terdaftar untuk tenant itu.
   7. Sistem membuat sesi terikat (akun, tenant, sistem); pindah tenant di sistem butuh verifikasi ulang EBP (SD-03).
@@ -287,12 +289,13 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Trigger: Menu akun.
 - Steps:
   1. Ubah nama; ubah password (password lama wajib; mencabut semua sesi, NFR-021) (FR-025).
-  2. Ubah email: autentikasi ulang + MFA bila aktif → link konfirmasi ke email **baru** → email baru berlaku setelah dibuka; email lama diberi tahu.
-  3. Daftar/ubah MFA (mencabut sesi di semua tenant); lihat dan akhiri sesi sendiri (FR-027).
-  4. Super Admin tidak dapat mengubah email orang lain; koreksi = hapus + undang email benar.
-  5. Semua diizinkan saat hanya baca (FR-010).
+  2. Ubah email: autentikasi ulang + MFA bila aktif → link konfirmasi ke email **baru** → email baru berlaku setelah dibuka; email lama diberi tahu. Bila email baru sudah dipakai akun lain: pesan netral "Email ini tidak dapat dipakai" dan tidak ada email konfirmasi (FR-048).
+  3. Daftar/ubah MFA (mencabut sesi di semua tenant); lihat dan akhiri sesi sendiri (FR-027); lihat **log aktivitas akun** sendiri di halaman profil (FR-044).
+  4. Perubahan nama/email didorong ke sistem sebagai pesan "perbarui profil"; perubahan password/MFA memicu "cabut semua sesi akun" (FR-051, SD-08).
+  5. Super Admin tidak dapat mengubah email orang lain; koreksi = hapus + undang email benar.
+  6. Semua diizinkan saat hanya baca (FR-010).
 - Success outcome: Data akun terbarui; pencabutan sesi sesuai aturan.
-- Failure paths: Password lama salah → ditolak; token konfirmasi email kedaluwarsa → email lama tetap; perubahan nama/email ke sistem tidak ada di daftar pesan FR-051 `[→ T-10]`.
+- Failure paths: Password lama salah → ditolak; token konfirmasi email kedaluwarsa → email lama tetap.
 
 ### UF-18: Peringatan masa berlaku dan email pengingat
 - Actor: Semua pengguna tenant; Super Admin (tombol, email); Penjadwal
@@ -311,34 +314,48 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
 - Trigger: 00:00:00 WIB hari setelah tanggal habis (tanpa masa tenggang), atau status lisensi tak dapat diperbarui >24 jam di sistem (FR-053).
 - Steps:
   1. Portal/Console memeriksa status dari stempel waktu pada setiap aksi tulis; sistem memeriksa dari tanggal habis yang diterima (bukan menunggu pemberitahuan) (FR-053; AD-08, SD-06).
-  2. **Diizinkan:** login/logout, lihat data, reset/ganti password, ubah nama & email sendiri, daftar/ubah MFA, akhiri sesi sendiri, pindah tenant, kirim ulang link aktivasi pembeli, selesaikan pendaftaran dari undangan/aktivasi yang sudah terkirim sebelum habis, ajukan perpanjangan, penonaktifan akun oleh Operator karena insiden (UF-20), master data Driver & Helper di DMS web.
-  3. **Ditolak:** undangan baru, penugasan baru, ubah/cabut role, hapus/aktifkan kembali pengguna, angkat/cabut Super Admin, slot/sistem tambahan, semua transaksi bisnis di sistem web.
+  2. **Diizinkan:** login/logout, lihat data, reset/ganti password, ubah nama & email sendiri, daftar/ubah MFA, akhiri sesi sendiri, pindah tenant, kirim ulang link aktivasi pembeli, selesaikan pendaftaran dari undangan/aktivasi (termasuk aktivasi ulang) yang sudah terkirim sebelum habis, **batalkan undangan/aktivasi ulang tertunda (membebaskan slot)**, ajukan perpanjangan, **batalkan pesanan tertunda sendiri** (UF-26), penonaktifan/pemulihan akun oleh Operator (UF-20, UF-27), master data Driver & Helper di DMS web.
+  3. **Ditolak:** undangan baru, **kirim ulang undangan**, penugasan baru, ubah/cabut role, hapus/aktifkan kembali pengguna, angkat/cabut Super Admin, slot/sistem tambahan, semua transaksi bisnis di sistem web.
   4. **Dikecualikan:** aplikasi Driver/Helper DMS lewat endpoint khusus aplikasi: token web tidak dapat memanggil endpoint aplikasi dan sebaliknya; token aplikasi terikat satu tenant, dibatasi laju, diaudit, tanpa operasi pengguna/role/portal (FR-055).
   5. Perpanjangan dikonfirmasi → normal kembali ≤5 menit (UF-05).
 - Success outcome: Tidak ada aksi tulis web di luar daftar izin yang berhasil (G-05).
-- Failure paths: Pembaruan status tertunda >24 jam → sistem beralih hanya baca sendiri, aplikasi Driver tetap jalan; pembatalan undangan, kirim ulang undangan, dan penerimaan aktivasi ulang saat hanya baca tidak tercantum di salah satu daftar `[→ T-06]`.
+- Failure paths: Pembaruan status tertunda >24 jam → sistem beralih hanya baca sendiri, aplikasi Driver tetap jalan. Status lisensi di sistem diperbarui lewat dorongan EBP **dan** tarik berkala ≤5 menit; basi ≥24 jam → hanya baca (FR-053).
 
 ### UF-20: Operator menonaktifkan akun karena insiden keamanan
 - Actor: Operator EBP
 - Trigger: Laporan akun dibobol.
 - Steps:
-  1. Operator memilih akun dan mengisi **alasan wajib** (tanpa alasan → ditolak) (FR-010). Boleh saat tenant hanya baca.
-  2. Transaksi: akun/keanggotaan ditandai nonaktif, semua sesi dicabut, audit di log Operator **dan** log tenant.
-  3. Async: perintah nonaktifkan ke sistem; pengguna tak dapat memakai portal maupun sistem ≤60 detik (NFR-021).
-- Success outcome: Akun tidak dapat dipakai; jejak audit lengkap.
-- Failure paths: Tanpa alasan → ditolak; cara Operator mengidentifikasi akun tanpa melihat data pengguna, cakupan akun vs tenant, dan pemulihan bila akun itu satu-satunya Super Admin tidak didefinisikan `[→ T-04]`.
+  1. Operator memasukkan **email persis** (tanpa daftar/pencarian bebas) dan **alasan wajib** (FR-045, FR-010). Respons netral bila email tidak ditemukan; bila ditemukan hanya nama + email tersamarkan yang tampil. Boleh saat tenant hanya baca.
+  2. Transaksi: **seluruh akun** (semua tenant) ditandai nonaktif, semua sesi portal dicabut, audit di log Operator **dan** log setiap tenant terkait.
+  3. Async: pesan "nonaktifkan pengguna" dan "cabut semua sesi akun" ke semua sistem semua tenant (FR-051); pengguna tak dapat memakai portal maupun sistem ≤60 detik (NFR-021, SD-04).
+  4. Bila akun itu Super Admin terakhir sebuah tenant: tenant **sementara tanpa Super Admin aktif** sampai akun dipulihkan lewat UF-27; guard "minimal 1" (FR-040) tidak berlaku untuk jalur ini.
+- Success outcome: Akun tidak dapat dipakai; jejak audit lengkap. Status: akun **Dinonaktifkan Operator** (ST-06).
+- Failure paths: Tanpa alasan → ditolak; email tak ditemukan → respons netral; bukan Operator → ditolak.
+
+### UF-27: Pemulihan akun dan pemulihan MFA oleh Operator
+- Actor: Operator EBP (pelaksana); Admin teknis EBP (untuk akun Operator); pemilik akun
+- Trigger: Pemilik akun yang dinonaktifkan melapor aman, atau kehilangan perangkat MFA **dan** kode pemulihan (mis. Super Admin terakhir terkunci).
+- Steps:
+  1. **Verifikasi identitas pemilik dilakukan di luar aplikasi** (FR-045); aplikasi tidak memodelkan langkah itu.
+  2. Operator memasukkan email persis + alasan; memilih "pulihkan akun" dan/atau "pulihkan MFA". Boleh saat hanya baca.
+  3. Transaksi: status akun aktif kembali, MFA lama dicabut, password lama diwajibkan diganti; audit Operator + audit setiap tenant terkait.
+  4. Pemilik akun login: **wajib mengganti password dan mendaftar ulang MFA** sebelum fitur apa pun (FR-026, FR-045). Sesi lama sudah dicabut (UF-20 / "cabut semua sesi akun").
+  5. Tenant tanpa Super Admin aktif kembali memiliki Super Admin begitu akun pulih.
+  6. Akun **Operator** dipulihkan oleh Admin teknis EBP di luar aplikasi (FR-014, FR-045).
+- Success outcome: Pemilik akun dapat masuk kembali dengan password dan MFA baru.
+- Failure paths: Email tak ditemukan → respons netral; tanpa alasan → ditolak; pemulihan tanpa verifikasi identitas adalah pelanggaran prosedur, bukan fungsi aplikasi.
 
 ### UF-21: Sinkronisasi ke sistem (retry, dead-letter, resync)
-- Actor: Pengirim Sinkronisasi; Sistem terintegrasi; Operator teknis
-- Trigger: Perubahan penugasan/role/pencabutan/penonaktifan/status lisensi.
+- Actor: Pengirim Sinkronisasi; Sistem terintegrasi; Admin teknis EBP
+- Trigger: Perubahan penugasan/role/pencabutan/penonaktifan/cabut semua sesi akun/perbarui profil/status lisensi.
 - Steps:
-  1. Perubahan ditulis dalam transaksi yang sama dengan perubahan sumbernya dengan nomor versi per (akun, tenant); muatan: id tenant, id akun, email, nama, kode role, versi (FR-051).
+  1. Perubahan ditulis dalam transaksi yang sama dengan perubahan sumbernya dengan nomor versi per (akun, tenant); jenis pesan: buat penugasan, ubah role, cabut penugasan, nonaktifkan pengguna, **cabut semua sesi akun**, **perbarui profil** (nama/email), status lisensi; muatan: id tenant, id akun, email, nama, kode role, versi (FR-051).
   2. Pengirim mengirim async, berurutan per (akun, tenant), idempoten; sistem menolak versi lebih lama dari yang diketahui (FR-052).
   3. Gagal → retry jeda bertahap hingga 24 jam; portal menampilkan status per sistem (Menunggu/Tertunda/Terkirim/Gagal).
-  4. Setelah 24 jam → antrian gagal (dead-letter) + peringatan Operator teknis.
-  5. Sinkronisasi penuh per tenant per sistem dapat dijalankan setelah sistem pulih (SD-05).
+  4. Setelah 24 jam → antrian gagal (dead-letter) + peringatan Admin teknis EBP.
+  5. **Admin teknis EBP** menjalankan sinkronisasi penuh per tenant per sistem setelah sistem pulih (FR-046; SD-05, UF-30). Super Admin hanya melihat status sinkronisasi per sistem untuk tenantnya.
 - Success outcome: Salinan di sistem konsisten dengan EBP.
-- Failure paths: Sistem mati → EBP tetap berfungsi; penonaktifan tetap efektif lewat verifikasi login; urutan terbalik → versi lama diabaikan. Siapa yang boleh memicu resync belum disebut `[→ T-12]`.
+- Failure paths: Sistem mati → EBP tetap berfungsi; penonaktifan tetap efektif lewat verifikasi login; urutan terbalik → versi lama diabaikan.
 
 ### UF-22: Perubahan katalog role
 - Actor: Sistem terintegrasi; EBP; Super Admin
@@ -348,13 +365,13 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   2. Kode role dihapus → semua penugasan yang memakainya ditandai "perlu ditinjau", Super Admin diberi tahu, pengguna itu tidak dapat login ke sistem tersebut sampai role diganti (UF-10).
   3. Audit perubahan katalog (FR-042).
 - Success outcome: Tidak ada penugasan dengan role tak dikenal yang bisa login.
-- Failure paths: Cara/waktu EBP mengetahui perubahan katalog (tarik berkala vs dorong) tidak ditetapkan → "Mekanisme ditetapkan ADR S5" `[→ T-11]`; role "Super Admin" katalog yang dihapus untuk Super Admin portal tidak didefinisikan `[→ T-08]`.
+- Failure paths: EBP mendeteksi perubahan katalog **paling lambat 24 jam**; cara (tarik berkala/dorong) = "Mekanisme ditetapkan ADR S5" (FR-046). Kasus kode role "Super Admin" katalog dihapus untuk Super Admin portal: lihat T-18.
 
 ### UF-23: Operator mengelola daftar harga
 - Actor: Operator EBP
 - Trigger: Perubahan harga.
 - Steps:
-  1. Ubah harga per sistem dan per slot per tahun (FR-013).
+  1. Ubah harga per sistem dan per slot per tahun (FR-013). Sistem baru yang diregistrasi (UF-25) didaftarkan ke daftar harga oleh Admin teknis EBP (FR-046).
   2. Harga baru berlaku untuk **pengajuan baru**; pesanan yang sudah diajukan tetap memakai harga terkunci (FR-008).
   3. Audit Operator (nilai lama/baru).
 - Success outcome: Perhitungan prorata memakai harga yang benar.
@@ -367,19 +384,68 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   1. Super Admin: sistem berlisensi, total slot, terpakai (aktif + undangan tertunda + aktivasi ulang tertunda), sisa, tanggal habis, riwayat pesanan (FR-011); status sinkronisasi per sistem (FR-052).
   2. Log audit tenant: hanya entri tenant sendiri; entri tingkat akun hanya terlihat pemilik akun; Operator hanya log Operator (FR-042).
   3. Entri tidak dapat diubah/dihapus (append-only, tamper-evident, retensi ≥5 tahun, NFR-007).
+  4. Daftar pengguna, pesanan, dan audit berpaginasi di server (25/halaman) dengan pencarian nama/email; tanpa ekspor di M1 (FR-047). Pemilik akun melihat log aktivitas akunnya sendiri di profil (FR-044, UF-17).
 - Success outcome: Perubahan dapat ditelusuri.
 - Failure paths: Operator membuka audit tenant atau Super Admin tenant lain → ditolak.
 
 ### UF-25: Registrasi sistem terintegrasi dan kredensial mesin
-- Actor: Operator teknis; Sistem terintegrasi
+- Actor: Admin teknis EBP; Sistem terintegrasi
 - Trigger: Onboarding sistem baru, rotasi, atau pencabutan kredensial.
 - Steps:
-  1. Sistem didaftarkan di EBP: URL login terdaftar, daftar tenant, kredensial mesin unik per sistem (FR-054, NFR-020), tanpa mengubah kode portal.
+  1. Admin teknis mendaftarkan sistem di EBP: URL login terdaftar, **nama & deskripsi Bahasa Indonesia dari pemilik sistem**, daftar tenant, kredensial mesin unik per sistem (FR-054, FR-046, NFR-015, NFR-020), tanpa mengubah kode portal; sistem didaftarkan ke daftar harga.
   2. Kredensial dapat dirotasi/dicabut tanpa downtime; panggilan dengan kredensial lama ditolak.
   3. Kontrak API berversi, kompatibel mundur dalam satu versi mayor (contract test).
   4. Sistem wajib menyediakan isolasi tenant (FR-062), tidak menyediakan pintu pengelolaan pengguna web (FR-041), menegakkan hanya baca (FR-053).
 - Success outcome: Sistem baru bergabung hanya dengan registrasi.
 - Failure paths: Klaim tenant yang tidak terdaftar untuk sistem → ditolak + audit.
+
+### UF-26: Batalkan pesanan tertunda dan kedaluwarsa pesanan
+- Actor: Super Admin (batal); Operator EBP (konfirmasi); Waktu
+- Trigger: Super Admin membatalkan pesanan miliknya, atau kondisi kedaluwarsa tercapai.
+- Steps:
+  1. Pesanan **lisensi baru**: kedaluwarsa otomatis 14 hari setelah pengajuan bila tak dikonfirmasi (FR-002). Pembeli publik tidak punya sesi, jadi tidak ada pembatalan oleh pembeli; tidak ada halaman status pesanan publik (FR-015).
+  2. Pesanan **slot/sistem/perpanjangan**: tidak ada batas 14 hari (FR-016). Kedaluwarsa bila (a) lisensi habis, atau (b) perpanjangan dikonfirmasi (§7.0). Konfirmasi Operator yang stempel waktunya ≥ 00:00:00 WIB hari hanya baca diperlakukan sebagai setelah habis → pesanan slot/sistem Kedaluwarsa, tidak diterapkan.
+  3. Super Admin dapat **membatalkan** pesanan slot/sistem/perpanjangan miliknya yang masih tertunda (FR-016), termasuk saat hanya baca. Transaksi: pesanan→Dibatalkan, audit tenant; pesanan perpanjangan tertunda yang dibatalkan membuka kembali kemungkinan pengajuan perpanjangan baru (FR-007).
+  4. Pesanan Dikonfirmasi/Ditolak/Kedaluwarsa tidak dapat dibatalkan; konfirmasi dan batal bersamaan → tepat satu menang (serial per pesanan).
+  5. Pengembalian dana pembayaran manual dilakukan di luar aplikasi (FR-016).
+- Success outcome: Tidak ada pesanan tertunda yang "menggantung" melewati masa lisensinya.
+- Failure paths: Batal pesanan milik tenant lain → ditolak (FR-060); pesanan sudah final → ditolak. Status "Dibatalkan" ditambahkan ke ST-01 sebagai konsekuensi FR-016 (PRD §9 FR-002 hanya menyebut empat status; lihat T-19).
+
+### UF-28: Kirim ulang undangan
+- Actor: Super Admin
+- Trigger: Undangan tertunda belum diterima (email tak sampai/spam).
+- Steps:
+  1. `[RO]` **Ditolak saat hanya baca** (FR-010).
+  2. Hanya undangan **Tertunda**; transaksi: token + kode baru, token lama batal (status "Diganti"), **slot tetap 1** (tidak bertambah), masa 72 jam dihitung ulang dari waktu kirim ulang (FR-018, NFR-004).
+  3. Email baru async; audit tenant "undangan kirim ulang".
+  4. Undangan Kedaluwarsa/Dibatalkan/Diterima tidak dapat dikirim ulang; untuk yang kedaluwarsa gunakan undangan baru (UF-09).
+  5. Undangan baru ke email berstatus aktivasi ulang tertunda ditolak dan diarahkan ke aktivasi ulang tersebut (FR-018, UF-12).
+- Success outcome: Satu-satunya link berlaku adalah yang terbaru; slot tidak bertambah.
+- Failure paths: Kirim ulang bersamaan dengan terima/batal → tepat satu menang; link lama → pesan seragam (FR-033).
+
+### UF-29: Siklus penugasan otomatis Super Admin
+- Actor: Sistem (EBP); Super Admin
+- Trigger: Aktivasi tenant, pengangkatan Super Admin, penambahan sistem berlisensi, pencabutan status Super Admin, penghapusan Super Admin.
+- Steps:
+  1. **Dibuat**: untuk semua Super Admin pada setiap sistem berlisensi dengan role "Super Admin" katalog sistem itu — saat aktivasi tenant (UF-02), pengangkatan (UF-13), dan saat sistem baru dilisensikan (UF-04) (FR-019, FR-021). Dikirim ke sistem lewat UF-21.
+  2. **Tidak dapat diubah/dicabut satu per satu** (UI dan API menolak FR-037/FR-038 atas penugasan otomatis).
+  3. **Dicabut seluruhnya** saat status Super Admin dicabut. Dialog pencabutan wajib meminta Super Admin memilih penugasan baru untuk pengguna itu (apakah boleh tanpa pilihan → T-18); keduanya dalam satu transaksi, versi naik, sinkronisasi async, efektif ≤60 detik (NFR-021).
+  4. Dihapusnya Super Admin (UF-11) ikut menonaktifkan penugasan otomatis.
+  5. Pengangkatan mengakhiri sesi pengguna terangkat agar login ulang dan mendaftar MFA (FR-019).
+- Success outcome: Super Admin portal selalu memegang role Super Admin di semua sistem berlisensi, dan hanya selama berstatus Super Admin.
+- Failure paths: Kode role "Super Admin" dihapus dari katalog → T-18; pencabutan saat hanya baca → ditolak.
+
+### UF-30: Operasi Admin teknis EBP
+- Actor: Admin teknis EBP
+- Trigger: Peringatan antrian gagal, onboarding/rotasi sistem, pemulihan akun Operator.
+- Steps:
+  1. Menangani antrian gagal dan menjalankan **sinkronisasi penuh** per tenant per sistem (UF-21).
+  2. Registrasi sistem, rotasi/pencabutan kredensial mesin, pendaftaran ke daftar harga (UF-25).
+  3. Memulihkan akun Operator di luar aplikasi (FR-045, UF-27).
+  4. Semua tindakan tercatat di audit (panggilan API integrasi, perubahan akun Operator; FR-042).
+  5. Batas peran: **tanpa** akses data bisnis tenant (pengguna, penugasan, audit tenant) (FR-046, §5, FR-060).
+- Success outcome: Integrasi berjalan tanpa Admin teknis perlu melihat data tenant.
+- Failure paths: Mengakses data tenant → ditolak.
 
 ### 3.1 Aturan Lintas Alur (CR)
 | ID | Aturan | Requirement | Tempat berlaku |
@@ -401,20 +467,20 @@ Spec = alur rinci di §3 dan skenario Gherkin di [PRD-0001 §9](../requirements/
 | UC-01 | Ajukan pembelian lisensi baru | Calon pembeli | FR-001, FR-002, NFR-022 | UF-01, AD-01 |
 | UC-02 | Konfirmasi pembayaran dan aktifkan lisensi | Operator EBP | FR-003, FR-004, FR-014, FR-060 | UF-02, SD-01 |
 | UC-03 | Tolak pembayaran | Operator EBP | FR-003 | UF-02, ST-01 |
-| UC-04 | Aktivasi akun Super Admin pembeli / kirim ulang link | Pembeli, Super Admin | FR-004, FR-026 | UF-03 |
+| UC-04 | Aktivasi akun Super Admin pembeli (akun baru/lama) dan kirim ulang link publik | Pembeli | FR-004, FR-017, FR-026 | UF-03, SD-01 |
 | UC-05 | Ajukan slot tambahan | Super Admin | FR-005, FR-008 | UF-04, AD-02 |
 | UC-06 | Ajukan sistem tambahan | Super Admin | FR-006, FR-008 | UF-04, AD-02 |
 | UC-07 | Ajukan perpanjangan | Super Admin | FR-007 | UF-05, AD-02 |
 | UC-08 | Konfirmasi pesanan tambahan / perpanjangan | Operator EBP | FR-003, FR-005, FR-006, FR-007, FR-010 | UF-04, UF-05, SD-07 |
 | UC-09 | Undang pengguna | Super Admin | FR-030, FR-031, FR-032 | UF-06, AD-03 |
 | UC-10 | Terima undangan (akun baru / akun lama) | Pemilik email | FR-033, FR-061 | UF-07, UF-08, AD-04, SD-02 |
-| UC-11 | Batalkan undangan | Super Admin | FR-034 | UF-09, ST-02 |
+| UC-11 | Batalkan undangan / aktivasi ulang tertunda (boleh saat hanya baca) | Super Admin | FR-034, FR-010 | UF-09, ST-02, ST-03 |
 | UC-12 | Kedaluwarsakan undangan | Waktu | FR-035 | UF-09, ST-02 |
 | UC-13 | Tambah penugasan | Super Admin | FR-036 | UF-10 |
 | UC-14 | Ubah role | Super Admin | FR-037 | UF-10, SD-04 |
 | UC-15 | Cabut penugasan | Super Admin | FR-038 | UF-10, SD-04 |
 | UC-16 | Hapus pengguna dari tenant | Super Admin | FR-039 | UF-11, AD-05, SD-04 |
-| UC-17 | Aktifkan kembali pengguna | Super Admin, pemilik akun | FR-043 | UF-12, AD-05, ST-03 |
+| UC-17 | Aktifkan kembali pengguna (pilih penugasan saat kirim) | Super Admin, pemilik akun | FR-043, FR-018 | UF-12, AD-05, ST-03 |
 | UC-18 | Angkat / cabut Super Admin | Super Admin | FR-040 | UF-13, AD-06 |
 | UC-19 | Login portal dengan MFA | Semua pengguna | FR-020, FR-026, FR-027 | UF-14, AD-07 |
 | UC-20 | Pilih / pindah tenant | Pengguna web | FR-028 | UF-14, AD-07 |
@@ -424,15 +490,22 @@ Spec = alur rinci di §3 dan skenario Gherkin di [PRD-0001 §9](../requirements/
 | UC-24 | Kelola akun sendiri | Pemilik akun | FR-025, FR-026, FR-027 | UF-17 |
 | UC-25 | Lihat peringatan masa berlaku dan terima pengingat | Pengguna, Super Admin, Penjadwal | FR-012 | UF-18, ST-04 |
 | UC-26 | Penegakan hanya baca | Portal, Sistem | FR-010, FR-053, FR-055 | UF-19, AD-08, SD-06, ST-04 |
-| UC-27 | Nonaktifkan akun karena insiden | Operator EBP | FR-010, FR-042 | UF-20 |
+| UC-27 | Nonaktifkan akun karena insiden | Operator EBP | FR-010, FR-042, FR-045 | UF-20, ST-06, SD-04 |
 | UC-28 | Sinkronisasi penugasan ke sistem | Pengirim Sinkronisasi, Sistem | FR-051, FR-052 | UF-21, AD-09, ST-05, SD-05 |
 | UC-29 | Kelola katalog role | Sistem, Super Admin | FR-050 | UF-22 |
 | UC-30 | Kelola daftar harga | Operator EBP | FR-013 | UF-23 |
 | UC-31 | Lihat ringkasan lisensi | Super Admin, Operator | FR-011 | UF-24 |
 | UC-32 | Lihat log audit | Super Admin, Operator, pemilik akun | FR-042 | UF-24 |
-| UC-33 | Registrasi sistem dan kredensial mesin | Operator teknis, Sistem | FR-054 | UF-25 |
+| UC-33 | Registrasi sistem dan kredensial mesin | Admin teknis EBP, Sistem | FR-054, FR-046 | UF-25 |
 | UC-34 | Kelola master data Driver/Helper dan aplikasi Driver | Super Admin, Driver/Helper | FR-041, FR-053, FR-055 | UF-19, SD-06 |
-| UC-35 | Kedaluwarsakan pesanan | Waktu | FR-002, PRD §7.0 | UF-01, UF-04, ST-01 |
+| UC-35 | Kedaluwarsakan pesanan | Waktu | FR-002, FR-016, PRD §7.0 | UF-01, UF-26, ST-01 |
+| UC-36 | Batalkan pesanan tambahan/perpanjangan tertunda | Super Admin | FR-016, FR-007 | UF-26, ST-01 |
+| UC-37 | Pulihkan akun dan pemulihan MFA | Operator EBP, Admin teknis EBP (akun Operator), pemilik akun | FR-045, FR-026 | UF-27, ST-06, AD-10 |
+| UC-38 | Kirim ulang undangan | Super Admin | FR-018, FR-010 | UF-28, ST-02, AD-03 |
+| UC-39 | Kelola penugasan otomatis Super Admin | Sistem EBP, Super Admin | FR-019, FR-021, FR-040 | UF-29, AD-06 |
+| UC-40 | Tangani antrian gagal dan sinkronisasi penuh | Admin teknis EBP | FR-046, FR-052 | UF-30, UF-21, AD-09, SD-05 |
+| UC-41 | Lihat log aktivitas akun sendiri | Pemilik akun | FR-044 | UF-17 |
+| UC-42 | Telusuri daftar pengguna/pesanan/audit (paginasi, cari) | Super Admin, Operator | FR-047 | UF-24 |
 
 ## 5. Activity Diagrams dan State Diagrams
 
@@ -455,8 +528,10 @@ flowchart TD
   c1 -->|ya| t1["Transaksi atomik: tenant, lisensi, slot, Super Admin, penugasan otomatis, token aktivasi, audit"]
   t1 --> m1["Email aktivasi 72 jam async + antrian sinkronisasi"]
   m1 --> a1{"Link dibuka sebelum 72 jam?"}
-  a1 -->|tidak| r1["Minta kirim ulang, link lama batal"] --> a1
-  a1 -->|ya| a2["Atur password dan daftar MFA"]
+  a1 -->|tidak| r1["Kirim ulang publik tanpa sesi, respons seragam, link lama batal"] --> a1
+  a1 -->|ya| a0{"Email pembeli sudah punya akun EBP? ditentukan server"}
+  a0 -->|tidak| a2["Atur password dan daftar MFA"]
+  a0 -->|ya| a4["Login password plus MFA bila aktif, daftar MFA bila belum"] --> a3
   a2 --> a3["Super Admin aktif, ikon tampil"] --> stop4((Selesai))
 ```
 
@@ -464,6 +539,9 @@ flowchart TD
 ```mermaid
 flowchart TD
   start((Mulai)) --> j1{"Jenis pengajuan"}
+  j1 -->|"batalkan pesanan tertunda milik sendiri"| bt1{"Pesanan masih Menunggu pembayaran?"}
+  bt1 -->|tidak| e4["Ditolak"] --> stop1
+  bt1 -->|ya| bt2["Pesanan Dibatalkan, audit, pengembalian dana manual di luar aplikasi"] --> stop1
   j1 -->|"slot atau sistem"| r1{"Tenant hanya baca?"}
   r1 -->|ya| e1["Ditolak"] --> stop1((Selesai))
   r1 -->|tidak| s1{"Jumlah slot bilangan bulat 1 atau lebih / sistem belum berlisensi?"}
@@ -477,7 +555,7 @@ flowchart TD
   o1 --> w1{"Operator konfirmasi?"}
   w1 -->|tolak| x1["Ditolak"] --> stop1
   w1 -->|ya| k1{"Jenis dan masa lisensi"}
-  k1 -->|"slot atau sistem, lisensi sudah habis atau sudah diperpanjang"| x2["Kedaluwarsa, ajukan ulang dengan harga baru"] --> stop1
+  k1 -->|"slot atau sistem, stempel konfirmasi sama atau setelah awal hari hanya baca, atau sudah diperpanjang"| x2["Kedaluwarsa, ajukan ulang dengan harga baru"] --> stop1
   k1 -->|"slot atau sistem, lisensi berjalan"| a1["Transaksi: slot bertambah atau sistem masuk, berakhir bersama lisensi"]
   k1 -->|perpanjangan| a2["Transaksi: masa baru, pesanan tambahan tertunda Kedaluwarsa, tenant Aktif"]
   a1 --> y1["Sinkronisasi async ke sistem"]
@@ -501,6 +579,18 @@ flowchart TD
   s1 -->|tidak| e3["Ditolak slot penuh, tawarkan slot tambahan"] --> stop
   s1 -->|ya| i1["Buat undangan: token + kode, 72 jam, terikat email, slot terpakai +1"]
   i1 --> i2["Audit + email undangan async"] --> stop
+  m1 -->|"aktivasi ulang tertunda"| d4["Ditolak, arahkan ke aktivasi ulang tersebut FR-018"] --> stop
+```
+
+Alur kirim ulang undangan (FR-018):
+```mermaid
+flowchart TD
+  start((Mulai)) --> r1{"Tenant hanya baca?"}
+  r1 -->|ya| e1["Ditolak, kirim ulang tidak diizinkan saat hanya baca"] --> stop((Selesai))
+  r1 -->|tidak| s1{"Undangan masih Tertunda?"}
+  s1 -->|tidak| e2["Ditolak, gunakan undangan baru"] --> stop
+  s1 -->|ya| t1["Transaksi: token dan kode baru, token lama Diganti, slot tetap 1, 72 jam dihitung ulang"]
+  t1 --> t2["Audit + email async"] --> stop
 ```
 
 #### AD-04: Penerimaan undangan (akun baru vs akun lama)
@@ -552,13 +642,16 @@ flowchart TD
   r1 -->|tidak| j1{"Aksi"}
   j1 -->|angkat| u1{"Target pengguna aktif dan pelaku autentikasi ulang?"}
   u1 -->|tidak| e2["Ditolak"] --> stop
-  u1 -->|ya| u2["Transaksi: tandai Super Admin, penugasan otomatis semua sistem, slot tidak berubah"]
-  u2 --> u3["Beritahu Super Admin lain, target wajib MFA"] --> stop
+  u1 -->|ya| u2["Transaksi: tandai Super Admin, penugasan otomatis semua sistem, slot tidak berubah, sesi target diakhiri"]
+  u2 --> u3["Beritahu Super Admin lain, target login ulang dan wajib daftar MFA sebelum fitur apa pun"] --> stop
   j1 -->|"cabut atau hapus Super Admin"| g1["Bagian kritis serial per tenant"]
   g1 --> g2{"Jumlah Super Admin portal aktif setelah operasi paling sedikit 1?"}
   g2 -->|tidak| e3["Ditolak, minimal 1 Super Admin"] --> stop
-  g2 -->|ya| g3["Terapkan, audit, sinkronisasi async"] --> stop
+  g2 -->|ya| g3{"Aksi cabut status?"}
+  g3 -->|ya| g4["Dialog pilih penugasan baru, penugasan otomatis dicabut seluruhnya"] --> g5["Audit, sinkronisasi async"] --> stop
+  g3 -->|"tidak, hapus"| g5
 ```
+Penugasan otomatis (FR-019): dibuat untuk semua Super Admin saat sistem baru dilisensikan atau saat diangkat; tidak dapat diubah/dicabut satu per satu (lihat UF-29).
 
 #### AD-07: Login portal, MFA, pemilih tenant
 ```mermaid
@@ -589,8 +682,8 @@ flowchart TD
   k1 -->|"token web ke endpoint web"| s1{"Sekarang lewat 23:59:59 WIB tanggal habis, atau status lisensi tidak berhasil diperbarui 24 jam atau lebih?"}
   s1 -->|tidak| ok1["Proses normal"] --> stop
   s1 -->|"ya, hanya baca"| w1{"Jenis aksi"}
-  w1 -->|"baca, login, akun sendiri, MFA, sesi, pindah tenant, ajukan perpanjangan, master data Driver/Helper, selesaikan undangan atau aktivasi yang sudah terkirim, penonaktifan insiden oleh Operator"| ok2["Diizinkan"] --> stop
-  w1 -->|"undang, penugasan, role, hapus, aktifkan kembali, Super Admin, slot atau sistem tambahan, transaksi bisnis"| no1["Ditolak, pesan lisensi habis, data lama tetap terlihat"] --> stop
+  w1 -->|"baca, login, akun sendiri, MFA, sesi, pindah tenant, ajukan perpanjangan, batalkan pesanan atau undangan atau aktivasi ulang tertunda, master data Driver/Helper, selesaikan undangan atau aktivasi yang sudah terkirim, penonaktifan dan pemulihan akun oleh Operator"| ok2["Diizinkan"] --> stop
+  w1 -->|"undang, kirim ulang undangan, penugasan, role, hapus, aktifkan kembali, Super Admin, slot atau sistem tambahan, transaksi bisnis"| no1["Ditolak, pesan lisensi habis, data lama tetap terlihat"] --> stop
 ```
 
 #### AD-09: Pengiriman sinkronisasi dengan retry dan dead-letter
@@ -602,28 +695,53 @@ flowchart TD
   r1 -->|ya| ok1["Status Terkirim"] --> stop((Selesai))
   r1 -->|tidak| t1{"Lebih dari 24 jam sejak perubahan?"}
   t1 -->|tidak| b1["Status Tertunda, tunggu jeda bertahap"] --> d1
-  t1 -->|ya| dl1["Antrian gagal dan peringatan Operator teknis"]
-  dl1 --> rs1["Sinkronisasi penuh per tenant per sistem setelah sistem pulih"] --> d1
+  t1 -->|ya| dl1["Antrian gagal dan peringatan Admin teknis EBP"]
+  dl1 --> rs1["Admin teknis EBP menjalankan sinkronisasi penuh per tenant per sistem setelah sistem pulih"] --> d1
+```
+
+#### AD-10: Penonaktifan dan pemulihan akun oleh Operator (insiden, MFA, Super Admin terakhir)
+```mermaid
+flowchart TD
+  start((Mulai)) --> j1{"Aksi Operator"}
+  j1 -->|nonaktifkan| n1["Masukkan email persis dan alasan wajib"]
+  n1 --> n2{"Alasan terisi dan email ditemukan?"}
+  n2 -->|"alasan kosong"| e1["Ditolak"] --> stop((Selesai))
+  n2 -->|"email tidak ditemukan"| e2["Respons netral tanpa detail"] --> stop
+  n2 -->|ya| n3["Tampil hanya nama dan email tersamarkan, Operator konfirmasi"]
+  n3 --> n4["Transaksi: seluruh akun semua tenant Dinonaktifkan, semua sesi dicabut, audit Operator dan setiap tenant"]
+  n4 --> n5["Async: nonaktifkan pengguna dan cabut semua sesi akun ke semua sistem, efektif dalam 60 detik"]
+  n5 --> n6{"Akun Super Admin terakhir sebuah tenant?"}
+  n6 -->|ya| n7["Tenant sementara tanpa Super Admin aktif"] --> stop
+  n6 -->|tidak| stop
+  j1 -->|"pulihkan akun atau MFA"| p0["Verifikasi identitas pemilik di luar aplikasi"]
+  p0 --> p1["Masukkan email persis dan alasan"]
+  p1 --> p2["Transaksi: akun aktif lagi, MFA lama dicabut, wajib ganti password, audit Operator dan tenant"]
+  p2 --> p3["Pemilik login, ganti password, daftar ulang MFA"]
+  p3 --> p4["Tenant kembali punya Super Admin bila akun itu Super Admin"] --> stop
+  j1 -->|"akun Operator perlu pulih"| a1["Admin teknis EBP memulihkan di luar aplikasi"] --> stop
 ```
 
 ### 5.2 State Diagrams
 
 #### ST-01: Pesanan (Order)
-Berlaku untuk pesanan lisensi baru, slot, sistem, dan perpanjangan. Aturan 14 hari berasal dari FR-002; kedaluwarsa pesanan tambahan juga dipicu §7.0 `[→ T-07]`.
+Berlaku untuk pesanan lisensi baru, slot, sistem, dan perpanjangan. Aturan 14 hari hanya untuk pesanan lisensi baru (FR-002, FR-016); pesanan slot/sistem/perpanjangan kedaluwarsa menurut §7.0. Status "Dibatalkan" (FR-016) berlaku hanya untuk pesanan tambahan/perpanjangan milik tenant (T-19).
 ```mermaid
 stateDiagram-v2
   state "Menunggu pembayaran" as MP
   state "Dikonfirmasi" as DK
   state "Ditolak" as DT
   state "Kedaluwarsa" as KD
+  state "Dibatalkan" as BT
   [*] --> MP: pengajuan
   MP --> DK: Operator konfirmasi, ref unik, sekali saja
   MP --> DT: Operator tolak
-  MP --> KD: 14 hari tanpa konfirmasi
-  MP --> KD: pesanan tambahan, lisensi habis atau perpanjangan dikonfirmasi
+  MP --> KD: pesanan lisensi baru, 14 hari tanpa konfirmasi
+  MP --> KD: pesanan tambahan atau perpanjangan, lisensi habis atau perpanjangan dikonfirmasi
+  MP --> BT: Super Admin batalkan, hanya slot sistem perpanjangan
   DK --> [*]
   DT --> [*]
   KD --> [*]
+  BT --> [*]
 ```
 
 #### ST-02: Undangan (Invitation)
@@ -638,13 +756,14 @@ stateDiagram-v2
   TD --> DR: pemilik email menerima sebelum 72 jam
   TD --> DB: Super Admin batalkan, slot kembali
   TD --> KD: sekarang sama atau lebih dari terbit + 72 jam, slot kembali
-  TD --> GT: undangan baru atau kirim ulang membatalkan token lama
+  TD --> TD: kirim ulang, token baru, slot tetap 1, 72 jam dihitung ulang
+  TD --> GT: token lama diganti saat kirim ulang
   DR --> [*]
   DB --> [*]
   KD --> [*]
   GT --> [*]
 ```
-Keadaan "Diganti" mengikuti NFR-004 (token baru membatalkan token lama sejenis); perilaku kirim ulang undangan belum dirinci PRD `[→ T-06]`.
+Kirim ulang (FR-018) membuat token+kode baru dan membatalkan token lama; slot tetap 1. Saat tenant hanya baca: Tertunda→Dibatalkan **diizinkan**, kirim ulang **ditolak** (FR-010).
 
 #### ST-03: Keanggotaan tenant (Membership)
 Keanggotaan adalah relasi (akun, tenant); satu akun dapat punya keanggotaan di banyak tenant, masing-masing dengan status sendiri.
@@ -657,9 +776,9 @@ stateDiagram-v2
   AK --> DH: Super Admin hapus, kecuali Super Admin terakhir
   DH --> AU: Super Admin aktifkan kembali, slot +1, token 72 jam
   AU --> AK: pemilik akun menerima dengan autentikasi, tanpa penugasan lama
-  AU --> DH: 72 jam lewat, slot kembali
+  AU --> DH: 72 jam lewat atau Super Admin batalkan, slot kembali
 ```
-Catatan: penonaktifan akun oleh Operator karena insiden (FR-010) tidak punya status di PRD `[→ T-04]`.
+Catatan: penonaktifan akun oleh Operator (FR-045) berlaku pada **akun** (semua tenant), bukan keanggotaan; lihat ST-06. Aktivasi ulang tertunda dapat dibatalkan Super Admin saat hanya baca (FR-010).
 
 #### ST-04: Lisensi tenant
 ```mermaid
@@ -676,6 +795,18 @@ stateDiagram-v2
 ```
 Tidak ada transisi penghapusan lisensi (CR-01). Perpanjangan saat Aktif memperbarui tanggal habis tanpa mengubah status.
 
+#### ST-06: Status akun (penonaktifan dan pemulihan oleh Operator)
+```mermaid
+stateDiagram-v2
+  state "Aktif" as AK
+  state "Dinonaktifkan Operator" as NA
+  state "Menunggu setel ulang kredensial" as WR
+  [*] --> AK: akun dibuat lewat undangan atau aktivasi
+  AK --> NA: Operator nonaktifkan, email persis + alasan, semua tenant
+  NA --> WR: Operator pulihkan akun atau MFA setelah verifikasi identitas di luar aplikasi
+  WR --> AK: pemilik ganti password dan daftar ulang MFA
+```
+
 #### ST-05: Perubahan sinkronisasi per (akun, tenant, sistem)
 ```mermaid
 stateDiagram-v2
@@ -687,7 +818,7 @@ stateDiagram-v2
   MG --> TK: sistem menerima
   MG --> TD: pengiriman gagal
   TD --> TK: retry berhasil
-  TD --> DL: 24 jam tetap gagal, peringatan Operator teknis
+  TD --> DL: 24 jam tetap gagal, peringatan Admin teknis EBP
   DL --> MG: sinkronisasi penuh
   TK --> [*]
 ```
@@ -734,14 +865,20 @@ sequenceDiagram
     BE-)SY: enqueue penugasan Super Admin
     SY-)DMS: buat penugasan (tenantId, akunId, email, nama, role, versi)
   end
-  PB->>BE: buka link aktivasi (token)
+  PB->>BE: buka link aktivasi (token), tampilan awal sama untuk email baru dan lama
   BE->>DB: verifikasi hash, belum dipakai, sekarang kurang dari terbit + 72 jam
   alt token tidak valid
-    BE-->>PB: pesan seragam, dapat minta kirim ulang
-  else valid
+    BE-->>PB: pesan seragam + tombol kirim ulang publik (tanpa sesi, respons seragam)
+    PB->>BE: kirim ulang(email)
+    BE-)ML: link baru bila cocok, link lama batal (respons tetap seragam)
+  else valid, email pembeli belum punya akun
     PB->>BE: password baru + daftar TOTP
     BE->>DB: simpan hash password, MFA, hanguskan token, audit
     BE-->>PB: masuk portal sebagai Super Admin
+  else valid, email pembeli sudah punya akun EBP
+    PB->>BE: login password + MFA bila aktif (email sesi = email pembeli)
+    BE->>DB: hanguskan token, daftar MFA bila belum, audit
+    BE-->>PB: masuk portal, tenant baru muncul di pemilih tenant
   end
 ```
 
@@ -816,7 +953,7 @@ sequenceDiagram
       V-->>S: gagal seragam, audit
       S-->>U: login gagal tanpa daftar tenant
     else benar
-      opt akun wajib MFA (lihat T-03)
+      opt akun wajib MFA (FR-023d, tidak dapat dilewati)
         V-->>U: minta TOTP
         U->>V: kode
       end
@@ -838,7 +975,7 @@ sequenceDiagram
 ```
 
 ### SD-04: Propagasi pencabutan ≤ 60 detik (hapus pengguna)
-Berlaku juga untuk cabut penugasan, ubah role, cabut Super Admin, dan penonaktifan oleh Operator. Cara sesi sistem diputus dalam 60 detik: Mekanisme ditetapkan ADR S5 (token akses pendek dan/atau cek status ke EBP).
+Berlaku juga untuk cabut penugasan, ubah role, cabut Super Admin, dan penonaktifan akun oleh Operator (pesan "nonaktifkan pengguna" + "cabut semua sesi akun", semua tenant). Target ≤60 detik **wajib** (NFR-021): token akses sistem ≤15 menit **dan** pemberitahuan/cek status ke EBP yang menjamin ≤60 detik; mekanisme ditetapkan ADR S5.
 ```mermaid
 sequenceDiagram
   actor SA as Super Admin
@@ -874,7 +1011,7 @@ sequenceDiagram
   participant SY as Pengirim Sinkronisasi
   participant DMS as Sistem DMS
   participant PT as Portal (status sinkronisasi)
-  actor OT as Operator teknis
+  actor OT as Admin teknis EBP
   BE->>Q: perubahan v5 ubah role dan v6 hapus untuk (akun, tenant) dalam transaksi sumber
   loop sampai sukses atau 24 jam
     SY->>Q: ambil perubahan tertua per (akun, tenant)
@@ -904,14 +1041,18 @@ sequenceDiagram
   actor D as Driver (aplikasi)
   participant DMS as Sistem DMS
   participant EBP as Backend EBP
-  EBP-)DMS: status lisensi (tanggal habis) saat aktivasi, perpanjangan, atau tarik berkala
+  EBP-)DMS: dorong status lisensi (tanggal habis) saat aktivasi atau perpanjangan
+  loop berkala paling lama setiap 5 menit
+    DMS->>EBP: tarik status lisensi tenant
+    EBP-->>DMS: tanggal habis terkini
+  end
   DMS->>DMS: simpan tanggalHabis dan waktuPembaruanTerakhir
   U->>DMS: simpan data (token web)
   DMS->>DMS: sekarang WIB lewat 23:59:59 tanggalHabis?
   alt ya, hanya baca meski pemberitahuan EBP tidak pernah tiba
     DMS-->>U: ditolak, lisensi habis, data lama tetap terlihat
   else belum
-    DMS->>DMS: waktuPembaruanTerakhir lebih dari 24 jam lalu (status basi)?
+    DMS->>DMS: waktuPembaruanTerakhir 24 jam atau lebih lalu (status basi)?
     alt basi
       DMS-->>U: ditolak, hanya baca
       DMS-)EBP: coba perbarui status
@@ -929,7 +1070,7 @@ sequenceDiagram
   D->>DMS: panggil endpoint web dengan token aplikasi
   DMS-->>D: ditolak
   EBP-)DMS: perpanjangan dikonfirmasi, tanggalHabis baru
-  DMS->>DMS: kembali normal, paling lambat 5 menit sejak konfirmasi
+  DMS->>DMS: kembali normal, paling lambat 5 menit sejak konfirmasi (dorongan atau tarik berkala, mana lebih dulu)
 ```
 
 ### SD-07: Konfirmasi perpanjangan
@@ -956,7 +1097,7 @@ sequenceDiagram
   BE-)SY: enqueue status lisensi
   SY-)DMS: status lisensi (tanggal habis baru)
   BE-)ML: email konfirmasi ke Super Admin
-  Note over DMS: normal kembali paling lambat 5 menit (lihat T-09)
+  Note over DMS: normal kembali paling lambat 5 menit lewat dorongan atau tarik berkala (FR-010, FR-053)
 ```
 
 ### SD-08: Reset password dengan pencabutan sesi semua sistem
@@ -986,56 +1127,67 @@ sequenceDiagram
     BE->>DB: BEGIN, hash password baru, token hangus, cabut semua sesi portal semua tenant, audit akun, COMMIT
     BE-->>FE: berhasil
     BE-)ML: email pemberitahuan ke pemilik akun
-    BE-)SY: cabut sesi akun di semua sistem semua tenant (lihat T-10)
-    SY-)SYS: akhiri sesi akun
+    BE-)SY: enqueue pesan "cabut semua sesi akun" ke semua sistem semua tenant (FR-051)
+    SY-)SYS: cabut semua sesi akun
   end
 ```
 
 ## 7. Traceability
-Setiap FR PRD-0001 (46 requirement: FR-001–014, FR-020–028, FR-030–043, FR-050–055, FR-060–062; PRD tidak memuat FR-015–019, FR-029, FR-044–049, FR-056–059) dan NFR kunci. Dikonfirmasi tanpa FR yang tidak terpetakan.
+Setiap FR PRD-0001 v1.1 (57 requirement: FR-001–019, FR-020–028, FR-030–043, FR-044–049, FR-050–055, FR-060–062; PRD tidak memuat FR-029, FR-056–059) dan NFR kunci. Tidak ada FR yang tidak terpetakan.
 
 | Requirement | User flow | Use case | Diagram |
 |---|---|---|---|
 | FR-001 | UF-01 | UC-01 | AD-01 |
-| FR-002 | UF-01 | UC-01, UC-35 | AD-01, ST-01 |
+| FR-002 | UF-01, UF-26 | UC-01, UC-35 | AD-01, ST-01 |
 | FR-003 | UF-02 | UC-02, UC-03, UC-08 | AD-01, ST-01, SD-01 |
 | FR-004 | UF-02, UF-03 | UC-02, UC-04 | AD-01, SD-01 |
 | FR-005 | UF-04 | UC-05, UC-08 | AD-02, ST-01 |
 | FR-006 | UF-04 | UC-06, UC-08 | AD-02, ST-01 |
-| FR-007 | UF-05 | UC-07, UC-08 | AD-02, SD-07, ST-04 |
+| FR-007 | UF-05, UF-26 | UC-07, UC-08, UC-36 | AD-02, SD-07, ST-01, ST-04 |
 | FR-008 | UF-04 | UC-05, UC-06 | AD-02 |
 | FR-009 | CR-01, UF-04, UF-05 | UC-05..UC-07 (tidak ada UC hapus) | ST-04 |
-| FR-010 | UF-19, UF-20 | UC-26, UC-27, UC-08 | AD-08, ST-04, SD-06 |
-| FR-011 | UF-24 | UC-31 | — (layar baca; data dari ST-01..04) |
+| FR-010 | UF-19, UF-20, UF-27, UF-09, UF-28, UF-26 | UC-26, UC-27, UC-37, UC-11, UC-38, UC-08 | AD-08, ST-04, SD-06 |
+| FR-011 | UF-24 | UC-31 | — (layar baca; data dari ST-01..04, slot terpakai termasuk aktivasi ulang tertunda) |
 | FR-012 | UF-18 | UC-25 | ST-04 |
 | FR-013 | UF-23, UF-01 | UC-30 | AD-02 |
-| FR-014 | UF-02, UF-25 | UC-02, UC-33 | SD-01 |
+| FR-014 | UF-02, UF-25, UF-27 | UC-02, UC-33, UC-37 | SD-01, AD-10 |
+| FR-015 | UF-01 | UC-01 | AD-01 |
+| FR-016 | UF-26, UF-04, UF-05 | UC-35, UC-36 | AD-02, ST-01, SD-07 |
+| FR-017 | UF-03 | UC-04 | AD-01, SD-01 |
+| FR-018 | UF-28, UF-12, UF-06 | UC-38, UC-17, UC-09 | AD-03, AD-05, ST-02, ST-03 |
+| FR-019 | UF-29, UF-13, UF-02, UF-04 | UC-39, UC-18 | AD-06, SD-01 |
 | FR-020 | UF-14 | UC-19 | AD-07 |
 | FR-021 | UF-14, UF-02 | UC-21 | AD-07, SD-01 |
 | FR-022 | UF-15 | UC-21 | SD-03 |
-| FR-023 | UF-15 | UC-22 | SD-03 |
+| FR-023 | UF-15 | UC-22 | SD-03 (a-d, termasuk MFA) |
 | FR-024 | UF-16 | UC-23 | SD-08 |
-| FR-025 | UF-17 | UC-24 | — (lihat UF-17; token pada CR-07) |
-| FR-026 | UF-03, UF-14, UF-13 | UC-04, UC-19 | AD-07, SD-01 |
+| FR-025 | UF-17 | UC-24 | SD-08 (pesan "perbarui profil"/"cabut sesi"; token pada CR-07) |
+| FR-026 | UF-03, UF-14, UF-13, UF-27 | UC-04, UC-19, UC-37 | AD-07, AD-10, SD-01, SD-03 |
 | FR-027 | UF-14, UF-17 | UC-19, UC-24 | AD-07 |
 | FR-028 | UF-14 | UC-20 | AD-07 |
 | FR-030 | UF-06 | UC-09 | AD-03 |
 | FR-031 | UF-06 | UC-09 | AD-03 |
 | FR-032 | UF-06 | UC-09 | AD-03, ST-02 |
 | FR-033 | UF-07, UF-08 | UC-10 | AD-04, SD-02 |
-| FR-034 | UF-09 | UC-11 | ST-02 |
+| FR-034 | UF-09 | UC-11 | ST-02, ST-03 |
 | FR-035 | UF-09 | UC-12 | ST-02 |
 | FR-036 | UF-10 | UC-13 | SD-04 |
 | FR-037 | UF-10 | UC-14 | SD-04 |
 | FR-038 | UF-10 | UC-15 | SD-04 |
 | FR-039 | UF-11 | UC-16 | AD-05, ST-03, SD-04 |
-| FR-040 | UF-13 | UC-18 | AD-06 |
+| FR-040 | UF-13, UF-29, UF-20 | UC-18, UC-39 | AD-06, AD-10 |
 | FR-041 | UF-15, UF-19, UF-25, CR-03 | UC-22, UC-34 | SD-06 |
 | FR-042 | UF-24, CR-04 | UC-27, UC-32 | Semua SD (langkah audit) |
 | FR-043 | UF-12 | UC-17 | AD-05, ST-03 |
+| FR-044 | UF-17 | UC-41 | — (layar baca; sumber: log akun FR-042) |
+| FR-045 | UF-20, UF-27, UF-30 | UC-27, UC-37 | AD-10, ST-06, SD-04 |
+| FR-046 | UF-30, UF-21, UF-22, UF-25 | UC-40, UC-33, UC-29 | AD-09, SD-05, ST-05 |
+| FR-047 | UF-24, UF-14 | UC-42, UC-20 | AD-07 |
+| FR-048 | UF-17, UF-07 | UC-24, UC-10 | SD-02 |
+| FR-049 | UF-14 | UC-19, UC-21 | AD-07 |
 | FR-050 | UF-22 | UC-29 | — (lihat UF-22; efek login pada SD-03) |
-| FR-051 | UF-21 | UC-28 | SD-01, SD-02, SD-04, SD-05, ST-05 |
-| FR-052 | UF-21 | UC-28 | AD-09, SD-05, ST-05 |
+| FR-051 | UF-21 | UC-28 | SD-01, SD-02, SD-04, SD-05, SD-08, ST-05 |
+| FR-052 | UF-21, UF-30 | UC-28, UC-40 | AD-09, SD-05, ST-05 |
 | FR-053 | UF-19 | UC-26, UC-34 | AD-08, SD-06 |
 | FR-054 | UF-25, UF-15 | UC-33 | SD-03 |
 | FR-055 | UF-19, CR-08 | UC-26, UC-34 | AD-08, SD-06 |
@@ -1046,29 +1198,38 @@ Setiap FR PRD-0001 (46 requirement: FR-001–014, FR-020–028, FR-030–043, FR
 | NFR-004 | UF-03, UF-06, UF-12, UF-15, UF-16, CR-07 | UC-04, UC-09, UC-10, UC-17, UC-23 | SD-01, SD-02, SD-08, ST-02 |
 | NFR-005 | CR-02 | Semua UC | SD-01..SD-08 |
 | NFR-013 | UF-02, UF-06, UF-09, UF-11, UF-12, UF-13 | UC-02, UC-09, UC-10, UC-11, UC-12, UC-16, UC-17, UC-18 | §5.3, AD-03, AD-05, AD-06, SD-02 |
-| NFR-021 | UF-10, UF-11, UF-13, UF-16, UF-17, UF-20 | UC-14, UC-15, UC-16, UC-18, UC-23, UC-27 | SD-04, SD-08 |
+| NFR-021 | UF-10, UF-11, UF-13, UF-16, UF-17, UF-20 | UC-14, UC-15, UC-16, UC-18, UC-23, UC-27 | SD-04, SD-08, AD-10 |
 | NFR-022 | UF-01 | UC-01 | AD-01 |
 
-Ringkasan: FR terpetakan 46 dari 46; FR tidak terpetakan: tidak ada. NFR lain (001, 002, 006–012, 014–020) tidak diturunkan menjadi alur pada S3; diteruskan ke S5/S7 (arsitektur, threat model). NFR-014 (WIB) tercakup oleh CR-05.
+Ringkasan: FR terpetakan 57 dari 57 (46 pada v0.1 + FR-015..019 + FR-044..049); FR tidak terpetakan: tidak ada. NFR lain (001, 002, 006–012, 014–020) tidak diturunkan menjadi alur pada S3; diteruskan ke S5/S7 (arsitektur, threat model). NFR-014 (WIB) tercakup oleh CR-05.
 
 ## 8. Temuan untuk product-analyst
-Tidak ada perilaku PRD yang diubah. Item di bawah adalah celah/ambiguitas yang ditemukan saat merancang alur; asumsi sementara S3 disebut. Usulan: jawab sebelum Gate S3 atau catat sebagai keputusan di S5.
+Status per v0.2 terhadap PRD v1.1. Tidak ada perilaku PRD yang diubah oleh dokumen ini. "Selesai" = diputuskan PRD v1.1 dan sudah tercermin di dokumen ini; "Terbuka" = masih perlu keputusan product-analyst.
 
-| ID | Requirement | Temuan | Asumsi sementara S3 |
+| ID | Requirement | Temuan (v0.1) | Status | Keterangan / tempat tercermin |
+|---|---|---|---|---|
+| T-01 | FR-004, FR-002, FR-033 | Aktivasi pembeli untuk email yang sudah punya akun EBP | **Selesai — FR-017** | Login (+MFA) bagi akun lama, tampilan awal sama; UF-03, SD-01, AD-01 |
+| T-02 | FR-004, FR-010 | Kirim ulang link aktivasi tanpa sesi | **Selesai — FR-017, FR-010** | Tombol kirim ulang publik, respons seragam; UF-03, SD-01 |
+| T-03 | FR-023, FR-026 | MFA pada verifikasi login sistem | **Selesai — FR-023(d)** | MFA diterapkan EBP; UF-15, SD-03 |
+| T-04 | FR-010, FR-040, §5.1 | Penonaktifan akun Operator: identifikasi, cakupan, pemulihan, Super Admin terakhir | **Selesai — FR-045** | Email persis, seluruh akun, pemulihan + MFA, tenant sementara tanpa Super Admin; UF-20, UF-27, AD-10, ST-06 |
+| T-05 | FR-043 | Pilih penugasan saat aktivasi ulang; undangan ke email aktivasi ulang tertunda | **Selesai — FR-018** | Pilih saat kirim, dibuat saat diterima, undangan baru ditolak; UF-12, UF-28, AD-03 |
+| T-06 | FR-010, FR-030, FR-034, FR-035, FR-042 | Batal/kirim ulang undangan dan terima aktivasi ulang saat hanya baca; definisi kirim ulang | **Selesai — FR-010, FR-018** | Batal dan terima yang sudah terkirim diizinkan, kirim ulang ditolak; kirim ulang = token baru, slot tetap 1, 72 jam diulang; UF-09, UF-28, ST-02, AD-08 |
+| T-07 | FR-002, §7.0 | Batas 14 hari hanya untuk pesanan apa; konfirmasi tepat saat batas habis | **Selesai — FR-016** | 14 hari hanya lisensi baru; konfirmasi ≥ awal hari hanya baca = setelah habis; UF-26, ST-01 |
+| T-08 | FR-021, FR-040, FR-050 | Siklus penugasan otomatis Super Admin | **Selesai — FR-019** (sebagian; sisa lihat T-18) | Dibuat untuk semua Super Admin, tak dapat dicabut satuan, dicabut seluruhnya saat status dicabut; UF-29. Sisa: kode role "Super Admin" dihapus dari katalog, dan apakah dialog boleh tanpa pilihan |
+| T-09 | FR-010, FR-052, FR-053 | Jaminan 5 menit dan batas basi 24 jam | **Selesai — FR-053, FR-010** | Dorong + tarik ≤5 menit; basi ≥24 jam; SD-06, SD-07, UF-05 |
+| T-10 | FR-024, FR-025, FR-051, NFR-021 | Pesan "cabut sesi akun" dan "perbarui profil" | **Selesai — FR-051** | UF-17, UF-21, SD-08 |
+| T-11 | FR-050 | Cara/waktu deteksi perubahan katalog role | **Selesai — FR-046** | Paling lambat 24 jam; mekanisme ADR S5; UF-22 |
+| T-12 | §5.1, FR-052, FR-054 | Peran "Operator teknis" dan pemicu sinkronisasi penuh | **Selesai — FR-046, §5** (sisa penamaan lihat T-17) | Persona Admin teknis EBP tanpa akses data tenant; UF-30, UF-21, UF-25 |
+| T-13 | NFR-021, FR-023 | "atau" antara token 15 menit dan cek status | **Selesai — NFR-021** | Target ≤60 detik wajib, token ≤15 menit **dan** pemberitahuan/cek status; SD-04 |
+| T-14 | FR-011, FR-043, FR-031 | Slot terpakai tidak menyebut aktivasi ulang tertunda | **Selesai — FR-011, FR-031** | §0, UF-24 |
+| T-15 | FR-026 | Pemulihan MFA | **Selesai — FR-045** | UF-27, AD-10, ST-06 |
+| T-16 | FR-005, FR-006, FR-008 | Pengembalian dana pesanan kedaluwarsa | **Selesai — FR-016** | Pengembalian dana manual di luar aplikasi; UF-26 |
+| T-17 | FR-052, §5 | Teks FR-052 masih menulis "Operator teknis" sedangkan persona (§5) dan FR-046 memakai "Admin teknis EBP". | **Terbuka** (kosmetik) | Dokumen ini memakai "Admin teknis EBP"; mohon samakan teks FR-052. |
+| T-18 | FR-019, FR-050, FR-038 | (a) Bila kode role "Super Admin" dihapus dari katalog sebuah sistem, penugasan otomatis Super Admin portal menjadi "perlu ditinjau" tetapi tak dapat diubah satuan (FR-019) — Super Admin tak dapat login ke sistem itu, tak ada jalur; (b) apakah dialog pencabutan status Super Admin boleh tanpa pilihan penugasan baru (FR-038 memperbolehkan penugasan terakhir dicabut). | **Terbuka** | Tidak dimodelkan; UF-22, UF-29 |
+| T-19 | FR-016, FR-002, §9 | FR-016 memperkenalkan pembatalan pesanan oleh Super Admin tetapi tidak menyebut statusnya; ST-01 menambah status "Dibatalkan" (selain empat status di PRD). Juga belum jelas: apakah kirim ulang aktivasi ulang tertunda (FR-043) diperbolehkan (FR-018 hanya menyebut undangan; FR-010 melarang "kirim ulang undangan" saat hanya baca) dan bagaimana membatalkan lalu mengulang saat hanya baca (aktifkan kembali ditolak). | **Terbuka** | ST-01 memakai "Dibatalkan"; kirim ulang aktivasi ulang tidak dimodelkan |
+
+## 9. Riwayat Perubahan
+| Versi | Tanggal | Penulis | Perubahan |
 |---|---|---|---|
-| T-01 | FR-004, FR-002, FR-033 | Aktivasi pembeli ditulis sebagai "mengatur password", tetapi emailnya mungkin sudah punya akun EBP (anggota tenant lain). Alur akun-lama (login + MFA, FR-033) tidak disebut untuk aktivasi, sedangkan FR-002 melarang pengungkapan keberadaan email. | Mengikuti pola FR-033: halaman aktivasi tampil sama, server memutuskan alur. |
-| T-02 | FR-004, FR-010 | "Super Admin dapat meminta kirim ulang link aktivasi", tetapi pembeli yang belum aktivasi belum punya sesi. Siapa/lewat apa kirim ulang dimintakan (halaman publik dari link kedaluwarsa? Operator?) tidak dijelaskan. | Permintaan lewat halaman link kedaluwarsa, respons seragam. |
-| T-03 | FR-023, FR-026 | Verifikasi login sistem (FR-023) tidak menyebut MFA. Jika dilewati, MFA Super Admin dapat dihindari lewat login di sistem. | Verifikasi EBP menerapkan MFA bagi akun wajib MFA (digambar `opt` di SD-03). |
-| T-04 | FR-010, FR-040, §5.1 | Penonaktifan akun oleh Operator: (a) bagaimana Operator menemukan akun tanpa boleh melihat data pengguna; (b) cakupan: akun (semua tenant) atau keanggotaan; (c) apa status dan jalur pemulihannya; (d) bila yang dinonaktifkan Super Admin terakhir, tenant tanpa Super Admin aktif bertentangan dengan semangat FR-040 dan tak ada jalur pemulihan. | Cakupan akun; pemulihan tak dimodelkan. |
-| T-05 | FR-043 | Alur: pilih penugasan saat mengaktifkan kembali (skenario "memilih DMS sebagai Admin") vs "keanggotaan diaktifkan kembali tanpa penugasan, Super Admin memilih ulang". Urutan (sebelum kirim atau setelah diterima) dan perlakuan penugasan yang dipilih tidak jelas. FR-030 tidak mengatur undangan baru ke email yang berstatus aktivasi ulang tertunda (hanya konkurensi di FR-043). | Penugasan dibuat saat diterima dari pilihan Super Admin. |
-| T-06 | FR-010, FR-030, FR-034, FR-035, FR-042 | Tidak dirinci: (a) pembatalan undangan, kirim ulang undangan, dan penerimaan aktivasi ulang (FR-043) saat hanya baca tidak ada di daftar izin maupun tolak FR-010; (b) "kirim ulang" undangan disebut di FR-030/FR-042 tetapi tidak ada FR yang mendefinisikannya (token lama batal? slot tetap 1? masa 72 jam diulang?). | (a) tidak dimodelkan di S3 (menunggu keputusan); (b) kirim ulang = token baru, token lama batal, slot tetap 1 (state "Diganti"). |
-| T-07 | FR-002, §7.0 | Aturan 14 hari ditulis untuk pesanan lisensi baru; pesanan slot/sistem/perpanjangan tertunda tidak punya batas waktu selain kedaluwarsa karena habis/perpanjangan. Juga tidak ada ketentuan untuk konfirmasi tepat pada saat batas habis. | 14 hari hanya untuk pesanan baru; lainnya mengikuti §7.0. |
-| T-08 | FR-021, FR-040, FR-050 | Penugasan otomatis "Super Admin" untuk Super Admin portal: setelah dicabut (FR-040), apakah penugasan otomatis ikut dicabut? Dapatkah dicabut/diubah dengan FR-038/FR-037? Bagaimana bila kode role "Super Admin" dihapus dari katalog? Saat sistem baru ditambah (FR-006), penugasan otomatis dibuat untuk semua Super Admin. | Penugasan otomatis dicabut saat status Super Admin dicabut; tidak dapat diubah individual. |
-| T-09 | FR-010, FR-052, FR-053 | "Normal kembali ≤5 menit setelah perpanjangan" bertabrakan dengan pengiriman status via retry bertahap hingga 24 jam: bila dorongan gagal, DMS tetap hanya baca (tanggal habis lama). Tidak ada jaminan 5 menit di sisi sistem (perlu tarik berkala status lisensi, mekanisme di S5). Juga "lebih dari 24 jam" (FR-053 kalimat) vs skenario tepat 24:00:00 sudah ditolak. | Sistem menarik status berkala; batas basi = ≥24 jam (mengikuti skenario). |
-| T-10 | FR-024, FR-025, FR-051, NFR-021 | Daftar pesan EBP→sistem di FR-051 (buat, ubah role, cabut, nonaktifkan, status lisensi) tidak mencakup: (a) cabut sesi akun setelah reset/ganti password/perubahan MFA di semua sistem semua tenant (FR-024, NFR-021); (b) perubahan nama/email akun yang dibawa muatan penugasan. | Ditambahkan sebagai pesan logis "cabut sesi" dan "perbarui profil" pada SD-08 (tanpa mengubah FR-051). |
-| T-11 | FR-050 | Bagaimana EBP mengetahui kode role dihapus dari katalog (tarik berkala, dorong dari sistem, saat login?) dan batas waktunya tidak disebut; "DMS menghapus Supervisor" mengesankan dorongan dari sistem sedangkan "EBP meminta katalog" mengesankan tarik. | Abstrak; Mekanisme ditetapkan ADR S5. |
-| T-12 | §5.1, FR-052, FR-054 | "Operator teknis" (peringatan antrian gagal, kredensial mesin, resync) bukan persona/matriks hak akses; tidak jelas apakah sama dengan Operator EBP (yang tidak boleh melihat data tenant) dan siapa boleh memicu "sinkronisasi penuh per tenant per sistem". | Peran terpisah dengan akses operasional, bukan data bisnis tenant. |
-| T-13 | NFR-021, FR-023 | NFR-021 menulis "token akses di sistem ≤15 menit **atau** cek status ke EBP ≤60 detik" padahal target ≤60 detik; token 15 menit saja tidak memenuhi 60 detik kecuali disertai cek status/dorongan. | SD-04 menggambarkan dorongan + cek status ≤60 detik. |
-| T-14 | FR-011, FR-043, FR-031 | Definisi "slot terpakai" di FR-011/FR-031 (aktif + undangan tertunda) tidak menyebut aktivasi ulang tertunda yang juga memakai slot (FR-043). | Aktivasi ulang tertunda dihitung (§0). |
-| T-15 | FR-026 | Pemulihan MFA bila kode pemulihan habis atau perangkat hilang (terutama untuk Super Admin terakhir dan Operator) tidak ada; tanpa jalur ini tenant bisa terkunci. | Tidak dimodelkan. |
-| T-16 | FR-005, FR-006, FR-008 | Pesanan slot/sistem diajukan sebelum hari habis tetapi harga dikunci pada tanggal pengajuan; bila Operator mengonfirmasi tepat setelah habis pesanan Kedaluwarsa (konsisten §7.0), tetapi tidak disebut apakah pembeli dapat meminta pengembalian/penyesuaian pembayaran manual yang sudah diterima di luar aplikasi. | Di luar lingkup S3 (proses bisnis manual). |
+| 0.1 | 2026-12-09 | system-architect | Draft awal dari PRD-0001 v1.0: 25 UF, 35 UC, 23 diagram, 16 temuan. |
+| 0.2 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.1 (§7.6 FR-015..019, FR-044..049; perubahan FR-010/011/023/031/051/052/053, NFR-021, persona Admin teknis EBP). Asumsi S3 diganti aturan PRD. UF baru UF-26..UF-30 (batal/kedaluwarsa pesanan, pemulihan akun & MFA, kirim ulang undangan, penugasan otomatis Super Admin, operasi Admin teknis); UF-01/03/04/05/09/12/13/14/15/17/19/20/21/22/24/25 disesuaikan. UC-36..UC-42. Diagram baru AD-10 (penonaktifan/pemulihan akun), ST-06 (status akun), alur kirim ulang undangan (di AD-03); ST-01 + "Dibatalkan"; SD-01/03/04/06/07/08 disesuaikan. Traceability 57 FR. §8 menjadi tabel resolusi: T-01..T-16 selesai, T-17..T-19 terbuka. |
