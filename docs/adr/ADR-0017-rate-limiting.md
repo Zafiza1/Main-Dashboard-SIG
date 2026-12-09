@@ -16,7 +16,7 @@ Login, reset, pendaftaran, verifikasi dari sistem, dan API integrasi dibatasi pe
 3. Limiter nginx saja — tidak mengenal akun, tidak bisa berbagi hitung login portal/sistem.
 
 ## Decision
-- Lapisan 1 (nginx `limit_req`): batas kasar per IP untuk semua rute (mis. 30 r/s burst 60) untuk meredam banjir.
+- Lapisan 1 (v0.3: **bukan nginx**): batas kasar per IP untuk meredam banjir diterapkan di **firewall GCP/aplikasi** (middleware limiter global per IP/64, mis. 30 r/s burst 60); Caddy standar tidak menyediakan `limit_req`.
 - Lapisan 2 (aplikasi, `rate_limit_counters` di PostgreSQL, kunci = `scope:subjek:jendela`):
 
 | Scope | Kunci | Ambang | Berlaku untuk |

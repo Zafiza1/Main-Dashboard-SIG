@@ -167,4 +167,24 @@ Kolom: ID → **Selesai** (berkas/bagian) atau **Menunggu** (OD/pihak). Tidak ad
 | T-S5-09 | Selesai | ARCHITECTURE §13 (SOP identitas ke S7; kontak Operator = konfigurasi) |
 | T-S5-01..05, 08, 10 | Menunggu product-analyst | ARCHITECTURE §13 (tidak dicakup reviewer) |
 | T-S5-11..13 (baru) | Menunggu product-analyst | ARCHITECTURE §13 (FR-045 change entry; NFR-018/019 pilot; peringatan senasib) |
-| Pembekuan §7 | **Menunggu** fixture penandatanganan dibangkitkan dan lulus V1–V13 pada dua implementasi independen (backend-engineer + security-engineer), review konsumen | API-SPEC §7.2/§7.9; APR-0005 Conditions |
+| Pembekuan §7 (v0.3: syarat final §7.9.1 — dua implementasi independen, backend + security-engineer, fixture dibangkitkan dari RFC 8032, paling lambat sebelum kerja integrasi DMS) | **Menunggu** fixture penandatanganan dibangkitkan dan lulus V1–V13 pada dua implementasi independen (backend-engineer + security-engineer), review konsumen | API-SPEC §7.2/§7.9/§7.9.1; APR-0005 Conditions |
+
+## 5. Verifikasi v0.2 → v0.3
+Temuan verifikasi ulang (backend PASS; security, devops, frontend PASS WITH CHANGES). Semua perbaikan di bawah **Selesai** pada v0.3.
+
+| ID | Status | Berkas / bagian |
+|---|---|---|
+| S-V1 | Selesai | ADR-0020 §1 (tanpa `secretAccessor` runtime; rahasia didorong skrip deploy pemilik; blok metadata server bila ada akses runtime; lingkup perlindungan jujur); ADR-0019 baris VM SA dan Secret Manager; ARCHITECTURE §9 diagram |
+| S-V2 | Selesai (risiko diterima bersyarat) | ADR-0010 Revisi v0.3 (MFA akun, hapus-otomatis/filter Terkirim, hanya pengguna pilot dengan persetujuan); **gerbang keras** APR-0005 Conditions 7 (tidak ada penjualan komersial di Gmail pribadi/sslip.io; prasyarat M3) |
+| S-V3 | Selesai | ADR-0020 §3 (retensi backup vs penghapusan PDP, `erasure_log` dijalankan ulang saat restore); ARCHITECTURE R-10 (lookalike host sslip.io) |
+| F-V1 | Selesai | ADR-0006 (cookie `__Host-XSRF-TOKEN`, token terikat sesi HMAC, Origin persis); API-SPEC §3.1 dan A-06 |
+| F-V2 | Selesai | ADR-0009 tabel host (`blob:` dihapus, Caddy); ADR-0001 tabel stack (zod dihapus) |
+| O-V1 | Selesai | Uptime check Cloud Monitoring **wajib** dengan saluran email sendiri: ADR-0019 Revisi v0.3, ARCHITECTURE §10.3, R-14, T-S5-13, APR-0005 Conditions 9 |
+| O-V2 | Selesai | ADR-0020 §1 (kunci privat `age` hanya terenkripsi at-rest di bundel escrow GCS, tidak pernah di VM) |
+| O-V3 | Selesai | ADR-0019 Revisi v0.3 (token baca-saja GHCR didorong saat deploy; Artifact Registry `reader`) |
+| O-V4 | Selesai | ADR-0019/ADR-0020 §3/ARCHITECTURE §9 (snapshot crash-consistent; dump logis jalur utama) |
+| O-V5 | Selesai | ARCHITECTURE §4 diagram + tabel; ADR-0008, ADR-0009, ADR-0017, ADR-0019 (nginx → Caddy; `limit_req` dipindah ke aplikasi/firewall) |
+| B-V1 | Selesai | API-SPEC §7.2 (`Content-Type` wajib diperiksa penerima, 415) |
+| B-V2 | Selesai | API-SPEC §1 (total 68/25/9 terperinci), ARCHITECTURE §8; changelog v0.1 mempertahankan angka historis |
+| B-V3 | Selesai (spot-check) | BE-12: ARCHITECTURE §6.2 (siklus via port/event, SharedKernel, Identity→Notifications); BE-13: API-SPEC §7.5/§7.6/§7.9 (+ ADR-0007 SSRF); BE-14: ADR-0018 Revisi v0.2 (sekuens, penerimaan, prasyarat) — lengkap |
+| Pembekuan §7 | Menunggu pelaksanaan | API-SPEC §7.9.1; APR-0005 Conditions 8 |

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 5 — System Architecture |
-| Version | 0.2 (revisi pasca-review Gate S5; resolusi di [S5-REVIEW](S5-REVIEW.md) §4) |
+| Version | 0.3 (verifikasi ulang S5; resolusi di [S5-REVIEW](S5-REVIEW.md) §4–§5) |
 | Author | system-architect |
 | Reviewers | security-engineer, devops-engineer, backend-engineer, frontend-engineer, database-engineer |
 | Status | Draft |
@@ -85,7 +85,7 @@ flowchart LR
 Batas kepercayaan: browser pengguna (tidak tepercaya) · EBP (sumber kebenaran lisensi, kuota, akun, kredensial, penugasan) · sistem terintegrasi (tepercaya hanya melalui kunci mesin / tanda tangan EBP; sumber kebenaran role & data bisnis) · SMTP · HIBP (hanya prefiks hash).
 
 ## 4. Containers (C4 level 2)
-> v0.2: "nginx" pada diagram dan tabel di bawah dibaca **Caddy** (TLS otomatis, ADR-0019). Peran DB v0.2: `ebp_app_tenant`, `ebp_app_account`, `ebp_app_operator`, `ebp_worker`, `ebp_integration` (pool FPM terpisah), `ebp_migrator`, `ebp_backup` (ADR-0003 Revisi v0.2). Lokasi hosting: satu VM GCP.
+> v0.3: diagram dan tabel memakai **Caddy** (TLS otomatis, ADR-0019); tidak ada nginx. Peran DB v0.2: `ebp_app_tenant`, `ebp_app_account`, `ebp_app_operator`, `ebp_worker`, `ebp_integration` (pool FPM terpisah), `ebp_migrator`, `ebp_backup` (ADR-0003 Revisi v0.2). Lokasi hosting: satu VM GCP.
 ```mermaid
 flowchart TB
   subgraph Browser
@@ -93,7 +93,7 @@ flowchart TB
     SPA2["SPA operator"]
   end
   subgraph Host["Satu host (Docker Compose)"]
-    NGX["nginx\nTLS, HSTS/CSP, limit_req,\nstatic SPA, 3 host"]
+    NGX["Caddy\nTLS (Let's Encrypt), HSTS/CSP,\nstatic SPA, 3 host"]
     API["Laravel API (PHP-FPM)\nmodular monolith"]
     WQ["Worker antrian\nqueue: outbox | mail | default"]
     SCH["Scheduler (cron per menit)"]
@@ -115,7 +115,7 @@ flowchart TB
 ```
 | Kontainer | Tanggung jawab | Komunikasi |
 |---|---|---|
-| nginx | TLS, header keamanan, `limit_req` kasar, melayani aset SPA per host, proksi ke PHP-FPM; host Portal tak menyajikan `/operator/*` | HTTPS masuk; FastCGI ke API |
+| Caddy | TLS otomatis, header keamanan, melayani aset SPA per host, proksi ke PHP-FPM; host Portal tak menyajikan `/operator/*`; pembatasan kasar per IP di lapisan aplikasi/firewall GCP (ADR-0017) | HTTPS masuk; FastCGI ke API |
 | Laravel API | Semua logika domain; grup rute: `portal` (koneksi `ebp_app_tenant`/`ebp_app_account`), `operator` (`ebp_app_operator`), `integration` (`ebp_app_system`, auth kunci mesin) | PostgreSQL; antrian via DB |
 | Worker | `outbox` (webhook + tarik katalog), `mail`, `default` (pekerjaan lain); proses terpisah dari image yang sama; membawa konteks tenant | PostgreSQL; HTTP keluar; SMTP |
 | Scheduler | Kedaluwarsa kosmetik, pengingat 30/7/1, `audit:seal`, `audit:verify`, pembersih limiter/token, heartbeat | PostgreSQL |
@@ -272,14 +272,14 @@ flowchart TB
   PG -->|"dump age + manifest"| B1[("GCS bucket backup\n(retensi, region lain bila anggaran)")]
   PG -.->|"snapshot PD harian"| SNAP[("Snapshot PD")]
   SG -->|"segel audit (write-only)"| B2[("GCS bucket audit-seals\nretention terkunci")]
-  SM[("Secret Manager")] -.-> VM
+  SM[("Secret Manager\n(dibaca hanya oleh deploy.sh pemilik;\nVM tanpa secretAccessor)")] -.->|"didorong saat deploy"| VM
   MON[("Cloud Monitoring uptime check\n(di luar VM)")] -.-> CDY
   classDef w fill:#eef,stroke:#88a
 ```
 - **Lingkungan** (OPS-9): `dev` (lokal, Docker Compose, Mailpit), `staging` (**proyek compose terpisah + basis data terpisah**, VM sementara atau VM sama bila memadai; PostgreSQL mayor sama; NTP aktif; data sintetis; sistem dummy + DMS uji; restore drill di sini), `prod`. Konfigurasi dari Secret Manager/env; tak pernah di git (gitleaks + aturan `ebpk_`).
 - **OD-1 (diputuskan)**: hostname pilot **`portal.<ip-dashed>.sslip.io`, `ops.…`, `int.…`** dari IP eksternal statis; hostname = konfigurasi env (`EBP_*_HOST`); Caddy menerbitkan Let's Encrypt **per hostname**; cookie per host (`__Host-` tetap berlaku); **tanpa HSTS preload**; pindah IP/domain = konfigurasi + **daftar ulang URL sistem lewat CLI FR-054**; tautan email memakai hostname Portal; **risiko ketergantungan DNS pihak ketiga sslip.io** (mitigasi: pindah ke subdomain perusahaan sebelum penjualan komersial; R-13). Rincian: ADR-0019. `<domain>` di dokumen = nilai env ini.
 - **CI/CD dan deploy/rollback** (OPS-8, OD-9: **pemilik sendiri** memegang akses deploy): CI gratis (lint, uji, `deptrac`, `size-limit`, audit, gitleaks) → image ke **GHCR (gratis)** dirujuk **digest** → gerbang persetujuan manual: pemilik menjalankan `deploy.sh <digest>` lewat IAP; pra-deploy snapshot + dump; migrasi **expand/contract** dengan peran `ebp_migrator`; rilis graceful (`stop_grace_period`, `queue:restart`); verifikasi `/healthz` `/readyz`; rollback = digest sebelumnya. Runbook lengkap: ADR-0019.
-- **Backup** (NFR-012, SEC-6, OPS-4): jalur A dump logis harian oleh peran `ebp_backup` (BYPASSRLS, **bukan** `--enable-row-security`) + `pg_dumpall --globals-only` + manifest jumlah baris, dienkripsi `age` ke bucket GCS; jalur B snapshot Persistent Disk harian; retensi **7 harian/4 mingguan/12 bulanan**; peringatan umur backup > 26 jam/gagal; **uji restore bulanan** dengan rekonsiliasi jumlah baris, `audit:verify`, uji ESLP, dan dekripsi memakai escrow kertas (OD-5); lingkungan restore diperlakukan seperti produksi; RPO ≤ 24 j; RTO termasuk TTL DNS (ADR-0020).
+- **Backup** (NFR-012, SEC-6, OPS-4): jalur A dump logis harian oleh peran `ebp_backup` (BYPASSRLS, **bukan** `--enable-row-security`) + `pg_dumpall --globals-only` + manifest jumlah baris, dienkripsi `age` ke bucket GCS; jalur B snapshot Persistent Disk harian (**crash-consistent**; **dump logis adalah jalur utama pemulihan**, snapshot untuk pemulihan cepat dan wajib diuji); retensi **7 harian/4 mingguan/12 bulanan**; peringatan umur backup > 26 jam/gagal; **uji restore bulanan** dengan rekonsiliasi jumlah baris, `audit:verify`, uji ESLP, dan dekripsi memakai escrow kertas (OD-5); lingkungan restore diperlakukan seperti produksi; RPO ≤ 24 j; RTO termasuk TTL DNS (ADR-0020).
 - **Segel audit** (OPS-2): bucket `audit-seals` terpisah, retention terkunci, akun write-only, penanda tangan di kontainer/UID terpisah; cakupan perlindungan dinyatakan jujur (ADR-0020 §4).
 - **Escrow kunci** (OPS-3, **OD-5 diputuskan: kertas offline**): satu **passphrase induk** melindungi bundel escrow terenkripsi di GCS; lembar kertas pendek dipegang pemilik (ADR-0020 §2); diverifikasi di uji restore bulanan.
 - **Pemeliharaan**: di luar 07:00–19:00 WIB Sen–Sab (NFR-011). **Hak istimewa**: akun OS Admin teknis terpisah dari akun deploy (SEC-3); kredensial DB per peran di Secret Manager; service account VM khusus.
@@ -312,7 +312,7 @@ Skala vertikal dahulu; modular monolith dapat dipecah kelak (worker/integration)
 ### 10.3 Observability
 - **Log**: JSON terstruktur (Monolog) dengan `correlationId` (`X-Request-Id`), `tenant_id` hash-aman, tanpa password/token/rahasia (scrubber + uji); log akses Caddy tanpa query token (path token disamarkan), rotasi log Docker.
 - **Metrik** (Laravel Pulse atau Prometheus + Grafana self-hosted; gratis): p95 latensi per rute, error rate, antrian (`outbox_lag_seconds`, `dead_letter_count`, `mail_queue_age_p95`), `sessions_check_latency`, login gagal/429, umur job terakhir (heartbeat), ukuran tabel limiter/outbox, `audit_verify_ok`, `license_poll_age_per_system`.
-- **Peringatan (OD-7 diputuskan: hanya email lewat Gmail SMTP; OPS-5)**: dead-letter > 0, outbox lag > 60 dtk, mail age > 2 mnt, job terlambat > 10 mnt, `audit:verify` gagal, kunci mesin gagal berulang, restore bulanan terlewat, umur backup > 26 jam/gagal, sertifikat < 14 hari, disk > 80%, kontainer restart berulang, penggunaan kuota Gmail > 80%, budget GCP. **Risiko yang diterima**: peringatan dari VM **senasib dengan host dan SMTP** (VM mati atau Gmail terhenti ⇒ peringatan tidak terkirim). **Mitigasi opsional tanpa biaya**: **uptime check eksternal** yang mengirim email **independen dari VM** — Cloud Monitoring uptime check (dalam kuota gratis/trial) atau layanan uptime eksternal gratis — terhadap `https://portal.<…>/healthz`. Rotasi log kontainer Docker (`max-size`/`max-file`) wajib.
+- **Peringatan (OD-7 diputuskan: hanya email lewat Gmail SMTP; OPS-5)**: dead-letter > 0, outbox lag > 60 dtk, mail age > 2 mnt, job terlambat > 10 mnt, `audit:verify` gagal, kunci mesin gagal berulang, restore bulanan terlewat, umur backup > 26 jam/gagal, sertifikat < 14 hari, disk > 80%, kontainer restart berulang, penggunaan kuota Gmail > 80%, budget GCP. **Risiko yang diterima**: peringatan dari VM **senasib dengan host dan SMTP** (VM mati atau Gmail terhenti ⇒ peringatan tidak terkirim). **Mitigasi WAJIB (O-V1, v0.3)**: **Cloud Monitoring uptime check** terhadap `https://portal.<…>/healthz` dan `/readyz` dari ≥ 2 lokasi, dengan **saluran notifikasi email milik Cloud Monitoring sendiri** (bukan SMTP/Gmail aplikasi), sehingga VM mati atau Gmail diblokir tetap memicu peringatan. Rotasi log kontainer Docker (`max-size`/`max-file`) wajib.
 - **Health**: `/healthz`, `/readyz`; uji sintetis ESLP dengan sistem dummy tiap 5 menit di staging.
 - **Pelacakan galat**: log + (opsional) GlitchTip/Sentry self-hosted; tidak memakai SaaS berbayar.
 
@@ -371,11 +371,11 @@ Skala vertikal dahulu; modular monolith dapat dipecah kelak (worker/integration)
 | R-7 Rahasia (kunci audit, APP_KEY, TOTP, kunci Ed25519, kunci mesin) bocor atau hilang | Secret Manager + tmpfs, UID terpisah, rotasi, gitleaks; escrow kertas + bundel terenkripsi; runbook pencabutan darurat; diuji bulanan (ADR-0020) | devops-engineer |
 | R-12 Ketergantungan pada satu orang (pemilik memegang deploy, escrow kertas, akun GCP/Gmail) | Dokumentasi runbook, restore drill, lembar kedua escrow; penunjukan penerus = keputusan pemilik pasca-M1 | pemilik |
 | R-13 sslip.io (DNS pihak ketiga) dan batas laju Let's Encrypt bersama | Pindah ke subdomain perusahaan sebelum penjualan komersial (gerbang rilis); simpan sertifikat, perpanjang ≥ 30 hari lebih awal, alert | devops-engineer |
-| R-14 Peringatan senasib dengan host dan Gmail (OD-7 diterima) | Uptime check eksternal (opsional, Cloud Monitoring/layanan gratis) yang mengirim email independen | devops-engineer |
+| R-14 Peringatan aplikasi senasib dengan host dan Gmail (OD-7 diterima) | **Wajib (O-V1)**: Cloud Monitoring uptime check (`/healthz`, `/readyz`, ≥ 2 lokasi) dengan saluran email milik Cloud Monitoring sendiri, independen dari VM dan Gmail aplikasi | devops-engineer |
 | R-15 Gmail pribadi: kuota harian, deliverabilitas, salinan "Terkirim" bertoken, data pribadi di layanan konsumen | Batas harian aplikasi, akun khusus pilot, token berumur pendek, pindah ke domain perusahaan sebelum produksi (ADR-0010) | devops-engineer |
 | R-8 Kebocoran PII via log/audit | Scrubber + daftar field terlarang + uji; masking | backend-engineer |
 | R-9 Antrian/limiter di PostgreSQL tidak cukup pada pertumbuhan | Metrik lag; jalur migrasi ke Redis (ADR-0001) | system-architect |
-| R-10 Phishing halaman login EBP (pengguna terbiasa mengetik password di domain EBP dari tautan sistem) | Domain tetap, nama sistem + tenant di halaman, edukasi, HSTS preload bila domain mendukung | security-engineer |
+| R-10 Phishing halaman login EBP (pengguna terbiasa mengetik password di domain EBP dari tautan sistem); **v0.3 (S-V3): hostname `*.sslip.io` bersifat publik dan murah ditiru — penyerang dapat mendaftarkan IP/hostname mirip (`portal.<ip-lain>.sslip.io`)** | Nama sistem + tenant di halaman, kode anti-phishing pada email, edukasi pengguna pilot untuk hanya memakai tautan dari email EBP/bookmark, `redirect_uri` terdaftar persis, **pindah ke subdomain perusahaan sebelum penjualan komersial (gerbang rilis)**; HSTS preload tidak dipakai | security-engineer |
 | R-11 Beban verifikasi akses `needs_review`/role dihapus pada skala | Cache katalog 15 mnt; indeks | backend-engineer |
 | OQ-1 (OD-1) | ~~Domain/hostname~~ **Diputuskan**: sslip.io dari IP statis + Caddy/Let's Encrypt per host | — |
 | OQ-2 (OD-3) | ~~SMTP~~ **Diputuskan**: Gmail SMTP App Password (pilot) | — |
@@ -400,4 +400,4 @@ Tidak ada perilaku PRD/flow/desain yang diubah. Butir di bawah adalah celah atau
 | T-S5-10 | NFR-008 | PRD mengharuskan "retensi per jenis data dan anonimisasi" tetapi belum menetapkan masa retensi untuk akun yang seluruh keanggotaannya dihapus, email log, outbox terkirim. | Usulan: outbox terkirim 90 hari; log email 12 bulan; akun tanpa keanggotaan aktif ≥ 5 tahun mengikuti retensi audit; final di Security Plan S7 | Perlu keputusan di S7 |
 | T-S5-11 | **FR-045** (PRD §7.6 v1.2, §5.1) | **Perubahan perilaku disetujui pemilik (OD-8)**: pemulihan akun/MFA oleh Operator diperkeras — password lama langsung tidak berlaku; tautan hanya ke kotak surat terdaftar; masa tunggu ≥ 24 j; pemberitahuan + tautan batalkan ke pemilik dan semua Super Admin tenant; Operator kedua untuk akun Super Admin. Ini **mengubah FR-045 yang telah disetujui** (sebelumnya pemulihan langsung setelah verifikasi identitas di luar aplikasi) dan menambah dampak: UF-27/AD-10/ST-06, UI-UX S07 (status `recovery_cooling`, persetujuan kedua, tautan batalkan, email), P-16/O-23/O-24 di API. Akibat: pemilik tanpa akses kotak surat tidak dapat dipulihkan di jalur ini. | API-SPEC v0.2 dan ADR-0012 sudah memakai desain baru; **butuh PRD change entry** (product-analyst) lalu pembaruan flow dan UI | **Butuh PRD change entry** |
 | T-S5-12 | NFR-018, NFR-019, NFR-008 | (a) NFR-018 meminta SMTP tanpa biaya dengan SPF/DKIM: pilot memakai Gmail pribadi — SPF/DKIM milik `gmail.com`, **tanpa domain pengirim sendiri**, kuota harian terbatas, salinan "Terkirim" memuat tautan bertoken, data pribadi di layanan konsumen. (b) NFR-019 "zero-cost" tidak lagi berlaku untuk infrastruktur setelah trial GCP; dipenuhi lewat approval Cost (ADR-0019). | Pilot diterima pemilik (OD-3); pindah ke domain perusahaan sebelum produksi; approval Cost sebelum trial berakhir | PRD perlu mencatat pengecualian pilot NFR-018 dan konteks biaya NFR-019 |
-| T-S5-13 | NFR-011 / NFR-021 | Dengan OD-7 (peringatan hanya email) dan satu VM, peringatan kegagalan tidak terkirim saat host/SMTP mati; pemantauan ketersediaan formal NFR-011 tidak independen kecuali uptime check eksternal (opsional) diaktifkan. | Uptime check eksternal opsional; risiko diterima (R-14) | Info/diterima |
+| T-S5-13 | NFR-011 / NFR-021 | Dengan OD-7 (peringatan hanya email) dan satu VM, peringatan kegagalan tidak terkirim saat host/SMTP mati; pemantauan ketersediaan formal NFR-011 memerlukan pemeriksa independen. | **Uptime check Cloud Monitoring WAJIB** dengan notifikasi email Cloud Monitoring sendiri (O-V1); peringatan internal aplikasi tetap lewat Gmail (OD-7) | Selesai (mitigasi wajib) |

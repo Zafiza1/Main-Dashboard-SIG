@@ -45,5 +45,13 @@ Email transaksional: ringkasan pesanan, aktivasi, undangan, reset, pengingat 30/
 - **Rencana pindah** ke domain perusahaan: (1) siapkan subdomain/alamat `no-reply@<domain perusahaan>`; (2) relay SMTP perusahaan atau Postfix + SPF/DKIM/DMARC (opsi lama ADR ini); (3) ganti `MAIL_*` di Secret Manager, uji di staging, ubah `From`; (4) tanpa perubahan kode (transport `smtp` Laravel). Pemicu pindah: sebelum tenant produksi pertama berbayar atau bila kuota/deliverabilitas bermasalah.
 - **Cadangan (OPS-6)**: peralihan ke SMTP lain adalah **penggantian env manual** (belum teruji sampai uji staging); relay pihak ketiga hanya dengan approval terpisah (OD-3). Port 25 keluar GCP diblokir tetapi 587 tidak terpengaruh (ADR-0019).
 
+## Revisi v0.3 (S-V2 — risiko diterima untuk pilot, dengan syarat)
+Folder **Terkirim** akun Gmail berisi **tautan bertoken yang masih hidup** (aktivasi 72 j, undangan 72 j, reset 60 mnt). Penerimaan risiko pilot **bersyarat**:
+1. Akun Gmail pilot memakai **MFA/2-Step Verification** (App Password hanya untuk SMTP), kata sandi akun kuat dan tidak dipakai di tempat lain; pemulihan akun diamankan.
+2. **Hapus-otomatis/filter Terkirim**: filter Gmail yang menghapus atau melabeli otomatis pesan dari `no-reply`/subjek template (atau pembersihan terjadwal harian) sehingga token kedaluwarsa tidak tersisa; verifikasi berkala oleh pemilik.
+3. **Hanya pengguna pilot dengan persetujuan** (pemberitahuan privasi singkat: email transaksional melalui Gmail); tidak ada pelanggan komersial.
+4. Token tetap sekali pakai dan berumur pendek (ADR-0012), sehingga paparan terbatas.
+**Gerbang keras (APR-0005)**: **tidak ada penjualan komersial** selama EBP berjalan pada Gmail pribadi **atau** hostname sslip.io; pindah ke domain perusahaan + SMTP layak (SPF/DKIM/DMARC) adalah **prasyarat M3**.
+
 ## Compliance / Verification
 - Uji integrasi dengan SMTP tangkap (MailHog/Mailpit) pada CI; uji batas per penerima; ukur ≤ 2 menit pada staging.

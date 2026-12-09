@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | v0.2.0 (revisi pasca-review Gate S5: SEC/BE/FE/OPS, lihat [S5-REVIEW](../architecture/S5-REVIEW.md) §4) |
+| Version | v0.3.0 (verifikasi ulang S5 selesai; lihat [S5-REVIEW](../architecture/S5-REVIEW.md) §4–§5) |
 | Status | Draft — **§7 (kontrak integrasi) adalah kandidat BEKU** pada Gate S5; perubahan sesudahnya wajib ADR + pemberitahuan ke konsumen (agents/system-architect/AGENT.md) |
 | Base URL | Portal/Console: `https://portal.<domain>/api/v1` · Operator: `https://ops.<domain>/api/v1` · Integrasi mesin: `https://int.<domain>/integration/v1` |
 | Owner | system-architect |
@@ -18,6 +18,8 @@ Tiga permukaan API dengan konsumen berbeda:
 | **Portal/Console API** (§5) | SPA `apps/portal` | `portal.<domain>` (same-origin) | Cookie sesi akun + CSRF; sebagian publik |
 | **Operator API** (§6) | SPA `apps/operator` | `ops.<domain>` | Cookie sesi staf + CSRF |
 | **Kontrak integrasi EBP ↔ sistem** (§7) | Sistem terintegrasi (DMS, …) | `int.<domain>` (+ endpoint milik sistem) | Kunci mesin (sistem→EBP), tanda tangan Ed25519 (EBP→sistem) |
+
+**Total endpoint (konsisten dengan ARCHITECTURE §8)**: Portal/Console **68** (P-01..P-16 = 16, A-01..A-10 = 10, L-01..L-07 = 7, B-01..B-09 = 9, C-01..C-26 = 26), Operator **25** (O-01..O-25), kontrak integrasi **9** endpoint (7 milik EBP + 2 milik sistem) dengan **6** tipe event.
 
 Admin teknis **tidak** memiliki API HTTP di M1 (CLI di server; ADR-0008). Tidak ada endpoint untuk menghapus lisensi atau slot (FR-009).
 
@@ -50,7 +52,7 @@ Admin teknis **tidak** memiliki API HTTP di M1 (CLI di server; ADR-0008). Tidak 
 | `systemCode` | `^[a-z][a-z0-9-]{1,23}$`; `roleCode` `^[a-z][a-z0-9_]{1,39}$` |
 | UUID di path | UUID valid, selain itu `404` |
 
-- **CSRF**: endpoint `/integration/*`, `/.well-known/*`, dan POST publik tanpa sesi (P-03..P-14, A-01, O-01) **dikecualikan** dari pemeriksaan `X-XSRF-TOKEN` karena tidak memakai cookie sesi (A-01/O-01 tetap memeriksa `Origin`); semua POST ber-cookie sesi wajib CSRF (§3.1).
+- **CSRF**: endpoint `/integration/*`, `/.well-known/*`, dan POST publik tanpa sesi (P-03..P-14, A-01, O-01) **dikecualikan** dari pemeriksaan `X-XSRF-TOKEN`/`__Host-XSRF-TOKEN` karena tidak memakai cookie sesi (A-01/O-01 tetap memeriksa `Origin`); semua POST ber-cookie sesi wajib CSRF (§3.1).
 
 ## 3. Autentikasi dan otorisasi
 ### 3.1 Prinsipal dan sesi
@@ -60,7 +62,7 @@ Admin teknis **tidak** memiliki API HTTP di M1 (CLI di server; ADR-0008). Tidak 
 | Staf (Operator) — Ops | `__Host-ebp_ops_sid` | sama |
 | Transaksi login sistem | `__Host-ebp_slt` (HttpOnly, Secure, Lax) | tidak membuat sesi akun (ADR-0005) |
 
-- **CSRF**: semua metode selain GET/HEAD memerlukan header `X-XSRF-TOKEN` (nilai dari cookie `XSRF-TOKEN`, dikeluarkan oleh `GET /session`) dan `Origin` yang cocok; selain itu 403 `CSRF_MISMATCH`. **Setiap endpoint yang membuat atau menaikkan sesi** (A-01, A-02, A-04, B-03, P-07, P-09, P-13 dan padanan Operator) dan **L-01** mengeluarkan `XSRF-TOKEN` baru; klien **wajib membaca ulang** cookie itu setelah respons tersebut (FE-1). Endpoint `tx` (L-0x) juga memeriksa `Origin` dan cookie `__Host-ebp_slt` (SEC-17).
+- **CSRF**: semua metode selain GET/HEAD memerlukan header `X-XSRF-TOKEN` yang nilainya sama dengan cookie **`__Host-XSRF-TOKEN`** (dikeluarkan oleh `GET /session`; awalan `__Host-` karena `sslip.io` mungkin tidak ada di Public Suffix List — F-V1) **dan terikat sesi** (HMAC dari id sesi + salt, diverifikasi server; ADR-0006) serta `Origin` yang **persis sama** dengan host Portal/Operator (tanpa kecocokan sufiks); selain itu 403 `CSRF_MISMATCH`. **Setiap endpoint yang membuat atau menaikkan sesi** (A-01, A-02, A-04, B-03, P-07, P-09, P-13 dan padanan Operator) dan **L-01** mengeluarkan `__Host-XSRF-TOKEN` baru; klien **wajib membaca ulang** cookie itu setelah respons tersebut (FE-1). Endpoint `tx` (L-0x) juga memeriksa `Origin` dan cookie `__Host-ebp_slt` (SEC-17).
 - **Sesi terbatas** (`level` ≠ `full`): hanya rute allow-list (UI-UX §3.0.2 status B/C/D); lainnya 403 `SESSION_LIMITED` dengan `details.requiredStep` ∈ `mfa`, `change_password`, `enroll_mfa`.
 - Sesi akun di rute Operator atau sebaliknya → 403 `FORBIDDEN`.
 
@@ -161,7 +163,7 @@ Amplop sama (`{error:{code,message,details,correlationId}}`) dipakai di **kontra
 | A-03 | `POST /auth/mfa/enroll/start` | A* (`must_enroll_mfa`) | — | `{ "secret","otpauthUri","periodSec":30,"digits":6 }` | 403 |
 | A-04 | `POST /auth/mfa/enroll/confirm` | A* (`must_enroll_mfa`) | `{ "code" }` | `{ "recoveryCodes":["XXXX-XXXX-XXXX-XXXX", … 10 item] }` (hanya sekali); sesi → `full` | 401 `AUTH_FAILED` |
 | A-05 | `POST /auth/logout` | A* | — | `204`; mengakhiri sesi portal saja (sesi sistem tidak terpengaruh, FR-028) | — |
-| A-06 | `GET /session` | P | — | `{ "serverNow","state":"anonymous"\|"mfa_pending"\|"must_change_password"\|"must_enroll_mfa"\|"no_membership"\|"normal","account":{ "name","email","mfaEnabled","mfaRequired" }\|null,"idleExpiresAt","absoluteExpiresAt","idleTimeoutSec":1800,"idleWarnSec":120,"mfaChallengeTtlSec":300,"tenants":[{ "id","name","shortId","city","isSuperAdmin","licenseStatus":"active"\|"read_only" }] }` + cookie `XSRF-TOKEN`; tidak pernah 401 (anonim → `state:"anonymous"`) | — |
+| A-06 | `GET /session` | P | — | `{ "serverNow","state":"anonymous"\|"mfa_pending"\|"must_change_password"\|"must_enroll_mfa"\|"no_membership"\|"normal","account":{ "name","email","mfaEnabled","mfaRequired" }\|null,"idleExpiresAt","absoluteExpiresAt","idleTimeoutSec":1800,"idleWarnSec":120,"mfaChallengeTtlSec":300,"tenants":[{ "id","name","shortId","city","isSuperAdmin","licenseStatus":"active"\|"read_only" }] }` + cookie `__Host-XSRF-TOKEN`; tidak pernah 401 (anonim → `state:"anonymous"`) | — |
 | A-07 | `POST /session/activity` | A | — | `{ "serverNow","idleExpiresAt" }`; klien paling sering 1×/60 dtk (aktivitas pengguna di tab terlihat; "Tetap masuk"); **hanya** request non-GET dan endpoint ini yang memperpanjang idle (ADR-0006) | 401 |
 | A-08 | `GET /sessions` | A | — | `{ "data":[{ "id","createdAt","lastActivityAt","ip","userAgent","current":true }] }` | — |
 | A-09 | `DELETE /sessions/{sessionId}` | A | — | `204` (sesi sendiri lain atau saat ini) | 404 |
@@ -354,6 +356,8 @@ EBP-SIG-V1
 | `timestamp`, `audience`, `keyId` | sama dengan nilai header |
 | Transport | `Content-Length` eksplisit; tanpa `Transfer-Encoding: chunked`/kompresi; JSON UTF-8 tanpa BOM; tanpa pengalihan (redirect tidak diikuti, SEC-13) |
 
+**`Content-Type` (B-V1)**: EBP **selalu** mengirim `Content-Type: application/json; charset=utf-8` pada `POST {eventsUrl}`. Penerima **wajib memeriksa** media type = `application/json` (parameter `charset` boleh; selain itu `415 UNSUPPORTED_MEDIA_TYPE`, tidak dicoba ulang) **sebelum** mem-parse badan, dan wajib menghitung hash atas byte mentah (bukan hasil parse). Untuk `GET {catalogUrl}` EBP mengirim `Accept: application/json` dan penerima menjawab `Content-Type: application/json`; EBP menolak katalog dengan tipe lain. Permintaan sistem→EBP: `415` bila badan POST bukan `application/json`.
+
 **Urutan verifikasi penerima** (gagal pada langkah mana pun ⇒ galat §4.1, tanpa efek samping): (1) tidak ada query; (2) `EBP-Contract-Version` didukung; (3) `EBP-Audience` **sama dengan `systemCode` sistem sendiri** (`400 AUDIENCE_MISMATCH`, tidak dicoba ulang oleh pengirim); (4) `|now − EBP-Timestamp| ≤ 300` detik (`401 TIMESTAMP_SKEW`); (5) `kid` ada di JWKS (ambil ulang bila tak dikenal atau `EBP-Jwks-Version` > yang tersimpan); (6) bangun `signingString` dari **nilai yang diterima** dan verifikasi Ed25519 (`401 SIGNATURE_INVALID`) — bandingkan dalam waktu konstan tidak diperlukan (verifikasi kunci publik); (7) untuk event: `eventId` belum diproses (idempoten) dan **`data` yang memuat `systemCode` harus sama dengan sistem sendiri** (`assignment.systemCode`; `license.updated.data.systems` hanya berisi kode sistem penerima) — selisih ⇒ `400 AUDIENCE_MISMATCH`.
 
 **Vektor uji emas (fixture, wajib untuk Gate S5/S6)** — direktori `contracts/integration/v1/signing/`:
@@ -513,6 +517,9 @@ Muatan minimal FR-051 (id tenant, id akun, email, nama, kode role, versi) terpen
 - Sistem dummy di repo EBP mengimplementasikan penerima + klien untuk membuktikan NFR-020.
 - Perubahan non-aditif ⇒ `v2` + ADR + pemberitahuan sebelum rilis.
 
+### 7.9.1 Syarat pembekuan (final)
+Fixture **dibangkitkan oleh skrip dari masukan RFC 8032 (kunci uji §7.1 TEST 1), tidak ditulis tangan**. Pembekuan §7 menjadi **final** bila **V1–V13 lulus pada dua implementasi independen**: (1) implementasi **backend** (PHP libsodium), dan (2) implementasi terpisah yang **ditulis oleh security-engineer** (bahasa/pustaka berbeda, tanpa berbagi kode). Paling lambat **sebelum pekerjaan integrasi DMS dimulai**. Sebelum itu §7 berstatus "kandidat beku".
+
 ### 7.10 Inventaris kontrak
 EBP-hosted: **7** (authorize, token, sessions/check, license-status, role-catalog/changed, ping, JWKS). Sistem-hosted: **2** (events, role-catalog). Tipe event: **6**. Total endpoint kontrak: **9**.
 
@@ -546,5 +553,6 @@ Padanan nama (UI-UX memakai nama Indonesia pada beberapa asumsi; API memakai bah
 ## 11. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.3.0 | 2026-12-09 | Verifikasi ulang S5: cookie `__Host-XSRF-TOKEN` terikat sesi + Origin persis (F-V1); aturan `Content-Type` penerima (B-V1); total endpoint dinyatakan di §1 (B-V2: 68/25/9); syarat pembekuan final §7.9.1 (dua implementasi independen, fixture dibangkitkan). |
 | 0.2.0 | 2026-12-09 | Revisi review S5. Format kawat §7.2 dikunci (kanonikalisasi 8 baris, `EBP-Audience`, tanpa query, vektor V1–V13, JWKS `jwksVersion`/pencabutan darurat); §7.7 empat stream versi terpisah + status lengkap + himpunan resync (BE-1); galat integrasi §4.1 dan `details` objek (BE-3); idempotensi/CSRF/batas field (BE-10/11, SEC-9); pemulihan akun diperkeras OD-8 (P-16, O-23, O-24 baru); `rowVersion` pada MemberSummary/Invitation; katalog `action`. Jumlah: Portal/Console 68, Operator 25, kontrak integrasi 9 endpoint + 6 tipe event. |
 | 0.1.0 | 2026-12-09 | Draf awal Stage 5 oleh system-architect: Portal/Console (67 endpoint), Operator (24), kontrak integrasi (9 endpoint, 6 tipe event); resolusi UI-UX §3.0.6. Menunggu APR-0005 dan review konsumen (frontend/backend/DMS). |

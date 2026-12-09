@@ -25,13 +25,13 @@ Pemilik memilih **Google Cloud** (OD-1/OD-2) dengan jejak minimal: satu VM Compu
 ### Topologi
 | Komponen GCP | Peran | Catatan keamanan |
 |---|---|---|
-| 1 VM Compute Engine (ukuran ditentukan uji beban; Debian/Ubuntu LTS, Docker Compose) | nginx, php-fpm (pool `portal`/`ops` dan **pool `integration` terpisah** dengan UID berbeda — SEC-1), worker `outbox`/`mail`/`default`, scheduler, PostgreSQL 17, segel-signer (kontainer/UID terpisah) | Service account khusus (bukan default), cakupan minimum |
+| 1 VM Compute Engine (ukuran ditentukan uji beban; Debian/Ubuntu LTS, Docker Compose) | Caddy, php-fpm (pool `portal`/`ops` dan **pool `integration` terpisah** dengan UID berbeda — SEC-1), worker `outbox`/`mail`/`default`, scheduler, PostgreSQL 17, segel-signer (kontainer/UID terpisah) | Service account khusus (bukan default); **tanpa `secretAccessor`** (v0.3, ADR-0020 §1); hanya `storage.objectCreator` pada bucket backup/segel + penulis log/metrik |
 | Persistent Disk (boot + data) | Data PostgreSQL pada disk data; **snapshot harian terjadwal** + snapshot sebelum deploy | Enkripsi at-rest bawaan Google; CMEK opsional (Cloud KMS, jika Security meminta) |
 | **IP eksternal statis** (dicadangkan) | Alamat tetap untuk DNS, daftar IP sistem, dan pemulihan VM | Wajib: DNS dan `redirect_uri`/allowlist bergantung pada IP tetap |
 | Firewall VPC | Hanya 80/443 masuk dari internet; SSH **tidak** terbuka publik (IAP TCP forwarding / OS Login); `ops.` dapat dibatasi IP | Egress dibatasi bila perlu |
 | Cloud Storage bucket `backup` (lokasi/region **berbeda** dari VM bila anggaran memungkinkan) | Dump terenkripsi `age`, retensi 7 harian/4 mingguan/12 bulanan, *retention policy* | Akun layanan backup hanya `objectCreator` |
 | Cloud Storage bucket `audit-seals` terpisah | Segel audit append-only; **retention policy terkunci** (bucket lock) | Akun layanan hanya `objectCreator`, tanpa hak hapus (ADR-0013/0020) |
-| Secret Manager | Rahasia aplikasi (ADR-0020) termasuk `MAIL_PASSWORD` | `secretAccessor` per-rahasia; versi disimpan |
+| Secret Manager | Rahasia aplikasi (ADR-0020) termasuk `MAIL_PASSWORD` | Hanya **pemilik** (deploy script di mesin pemilik) yang membaca; **VM tidak punya akses**; versi disimpan |
 | Cloud Monitoring (uptime check dari luar VM) + saluran peringatan OD-7 | Pemantauan di luar host (OPS-5) | — |
 | DNS | Pilot: **sslip.io** (tanpa rekaman yang dikelola; IP tertanam di nama). Setelah domain sungguhan: rekaman `A` ×3, **TTL 300 detik** | Lihat risiko ketergantungan sslip.io |
 
@@ -89,6 +89,14 @@ Staging = **proyek compose terpisah** dengan basis data terpisah (pada VM stagin
 ### Follow-up Actions
 - [ ] Pemilik: konfirmasi nilai kredit dan tanggal akhir trial; set budget alert; buat approval Cost berisi harga Pricing Calculator **sebelum trial berakhir** (OD-10 diputuskan; tidak ada OD terbuka di S5); pindah ke subdomain perusahaan sebelum penjualan komersial.
 - [ ] devops-engineer: harga lewat Pricing Calculator → approval Cost; `bootstrap.sh`, `deploy.sh`, runbook restore.
+
+## Revisi v0.3 (verifikasi ulang S5)
+- **O-V1 — pemantauan eksternal WAJIB** (bukan opsional): **Cloud Monitoring uptime check** (di luar VM) terhadap `https://portal.<…>/healthz` dan `/readyz`, dengan **saluran notifikasi email milik Cloud Monitoring sendiri** (alamat pemilik) — **bukan** melalui SMTP/Gmail aplikasi — sehingga kematian VM atau pemblokiran Gmail tetap menghasilkan peringatan. Kebijakan peringatan: gagal 2 pemeriksaan berturut-turut dari ≥ 2 lokasi. Peringatan internal aplikasi tetap lewat email aplikasi (OD-7). Kuota gratis/trial dicantumkan pada butir biaya 7; bila melebihi, masuk approval Cost.
+- **O-V3 — menarik image privat GHCR**: VM menarik image dengan **token baca-saja (`read:packages`, fine-grained/PAT klasik minimal)** yang **didorong skrip deploy pemilik** ke berkas kredensial Docker (`~/.docker/config.json`, 0600) pada setiap deploy dan **tidak disimpan di Secret Manager/VM jangka panjang** (dihapus/diganti setelah `pull`; kedaluwarsa pendek). Alternatif: image publik tanpa rahasia hanya bila tidak memuat kode sensitif (tidak diambil). Artifact Registry: service account VM mendapat `artifactregistry.reader` (satu-satunya peran runtime tambahan, tanpa akses rahasia).
+- **O-V4**: snapshot PD crash-consistent; **dump logis adalah jalur utama pemulihan**; snapshot untuk pemulihan cepat dan harus diuji (ADR-0020 §3). Runbook restore menempatkan dump lebih dulu; RTO kerja snapshot ≤ 1–2 j adalah target, bukan jaminan.
+- **O-V5**: seluruh referensi diagram/narasi "nginx" → **Caddy**.
+- **S-V1**: lihat ADR-0020 §1 (tanpa `secretAccessor` runtime; blokir metadata server bila ada akses runtime).
+- **Gerbang rilis komersial (S-V2)**: tidak ada penjualan komersial selama EBP masih berjalan di **Gmail pribadi** atau **hostname sslip.io**; pindah ke domain perusahaan + SMTP layak adalah **prasyarat M3** (APR-0005 Conditions).
 
 ## Compliance / Verification
 - Restore drill bulanan (snapshot dan dump) dengan laporan; uji rollback pada staging; peringatan umur backup/sertifikat; tinjauan biaya terhadap budget alert.

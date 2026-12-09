@@ -17,7 +17,7 @@ Setiap sistem terdaftar di EBP dengan kredensial mesin unik yang dapat dirotasi/
 ### Option 2: OAuth2 client-credentials (JWT bertanda tangan klien)
 - Pros: tidak ada rahasia dikirim. Cons: sistem harus mengelola pasangan kunci + JWT assertion; lebih rumit tanpa manfaat signifikan pada saluran TLS tertutup.
 ### Option 3: mTLS
-- Pros: kuat. Cons: PKI untuk host zero-cost, beban operasional; dapat ditambahkan nanti di lapisan nginx.
+- Pros: kuat. Cons: PKI untuk host zero-cost, beban operasional; dapat ditambahkan nanti di lapisan Caddy.
 
 ## Decision
 **Option 1** untuk arah **sistem → EBP**; **tanda tangan Ed25519 EBP** untuk arah **EBP → sistem** (ADR-0007).

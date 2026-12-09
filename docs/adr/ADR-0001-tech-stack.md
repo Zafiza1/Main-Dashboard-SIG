@@ -31,7 +31,7 @@ EBP adalah satu backend dengan tiga area (Console, Operator, Portal) dan sebuah 
 | Antrian & cache | Driver `database` Laravel (antrian, cache, limiter) | Tanpa Redis di M1: satu penyimpanan, satu backup; revisit bila outbox lag > target (lihat ARCHITECTURE §10) |
 | Sesi | Sesi sisi server di PostgreSQL (tabel sendiri) | ADR-0006; tidak memakai token Sanctum untuk Portal/Operator |
 | Kripto | `ext-sodium` (Ed25519, XChaCha20), argon2id bawaan PHP, `firebase/php-jwt` (EdDSA), `pragmarx/google2fa` | Semua MIT/BSD; tanpa layanan eksternal |
-| Frontend | React 19, Vite 6, TypeScript, **Tailwind 3.4 (dipertahankan)**, react-router, TanStack Query, react-hook-form + zod | Tailwind tetap 3.4 karena UI-UX §5.7 sudah dipetakan ke `tailwind.config.js`; penyimpangan dari DMS (Tailwind 4) dicatat, migrasi dapat dilakukan terpisah |
+| Frontend | React 19, Vite 6, TypeScript, **Tailwind 3.4 (dipertahankan)**, react-router, TanStack Query, react-hook-form (tanpa zod; v0.2/v0.3) | Tailwind tetap 3.4 karena UI-UX §5.7 sudah dipetakan ke `tailwind.config.js`; penyimpangan dari DMS (Tailwind 4) dicatat, migrasi dapat dilakukan terpisah |
 | 3D | three, @react-three/fiber, @react-three/drei (existing) | Hanya lewat impor dinamis di Beranda (ADR-0009) |
 | QR (S11) | `qrcode` (MIT), dimuat lazy hanya di S11 | Menutup "dependensi baru untuk S5" (UI-UX §6 butir d); pembuatan QR di klien |
 | Uji | PHPUnit (+ ParaTest untuk konkurensi), Vitest, Playwright, axe | Semua gratis |

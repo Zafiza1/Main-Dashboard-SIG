@@ -35,8 +35,8 @@ Main_Dashboard dipindah ke `apps/portal` (komponen `universe/*` dipertahankan; `
 ### Host dan routing
 | Host (placeholder) | Isi | Cookie sesi | CSP / catatan |
 |---|---|---|---|
-| `portal.<domain>` | Build `portal` + `/api/v1/*` (same-origin, tanpa CORS) + `/system-login/authorize` | `__Host-ebp_sid`, `__Host-ebp_slt` | `script-src 'self'`; `worker-src 'self' blob:` (PoW worker); `frame-ancestors 'none'` |
-| `ops.<domain>` | Build `operator` dengan basename `/operator`; `/` → `/operator/masuk`; + `/api/v1/operator/*` | `__Host-ebp_ops_sid` | CSP sama, tanpa blob; akses opsional dibatasi IP/VPN di nginx |
+| `portal.<domain>` | Build `portal` + `/api/v1/*` (same-origin, tanpa CORS) + `/system-login/authorize` | `__Host-ebp_sid`, `__Host-ebp_slt` | `script-src 'self'`; `worker-src 'self'` (PoW worker = berkas statis, **tanpa `blob:`**); `frame-ancestors 'none'` |
+| `ops.<domain>` | Build `operator` dengan basename `/operator`; `/` → `/operator/masuk`; + `/api/v1/operator/*` | `__Host-ebp_ops_sid` | CSP sama (tanpa `blob:`); akses opsional dibatasi IP di Caddy |
 | `int.<domain>` | Hanya API mesin `/integration/v1/*` dan JWKS | tanpa cookie | Tanpa CORS; rate limit per kunci; bukan untuk browser |
 
 - Host Portal **tidak** menyajikan `/operator/*` (404); host Operator tidak menyajikan rute Portal. Di dev (satu origin Vite), guard API tetap menolak prinsipal salah (403, UI-UX §3.0.2). Cookie `__Host-` tidak dapat dibagi antar host.
@@ -56,7 +56,7 @@ Main_Dashboard dipindah ke `apps/portal` (komponen `universe/*` dipertahankan; `
 - Migrasi Main_Dashboard ke monorepo (S8); dua pipeline deploy statis.
 ### Follow-up Actions
 - [ ] frontend-engineer: skeleton monorepo; uji "chunk 3D hanya di Beranda".
-- [ ] devops-engineer: nginx per host, sertifikat (ADR di ARCHITECTURE §9).
+- [ ] devops-engineer: Caddy per host, sertifikat (ADR-0019).
 
 ## Revisi v0.2 (FE-7, FE-8, FE-3)
 - **FE-7 — anggaran**: angka UI-UX §6 diukur pada **grafik impor awal penuh per rute** (entry + semua chunk sinkron + CSS + font kritis), bukan hanya entry; dihitung `size-limit` per rute. Impor drei **bernama** (tanpa `import * as`), mis. `{ OrbitControls, Stars, Sparkles, PerformanceMonitor }`. Angka chunk 3D ≤ 300 KB **bersifat sementara** sampai pengukuran S8/S9; angka 150/250 KB tetap batas CI, dengan prosedur perubahan lewat ADR bila terbukti tak realistis.
