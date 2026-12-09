@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.3 |
+| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.4 |
 | Skill | `skills/product/requirement-validation` |
 | Date | 2026-12-09 |
 | Author (PRD) | product-analyst |
@@ -33,7 +33,7 @@
 | Architect 4, Security 14, QA 13 | FR-052 delivery semantics | Fixed — idempotent, ordered by version, retry ≤24 h, dead-letter alert, full resync, scenarios |
 | Architect 5 | How systems learn license state | Fixed — FR-053 (expiry date pushed, enforced locally, fail to read-only after 24 h stale) |
 | Architect 6, Security 9 | Integration contract & machine auth underspecified | Fixed — FR-050 catalog change handling, FR-051 payload & source of truth, FR-054 per-system credential, rotation, tenant scope, versioning, contract tests |
-| Architect 7 | DMS single-tenant; migration of existing data | Fixed — FR-062 (isolation in systems), FR-063 (migration; owner tenant → OQ-07); risk raised to High |
+| Architect 7 | DMS single-tenant; migration of existing data | Fixed — FR-062 (isolation in systems); FR-063 migration later removed in v0.3 (DMS data is dummy, OQ-07); risk raised to High |
 | Architect 8, QA 9 | Concurrency scope | Fixed — NFR-013 covers all slot/Super Admin events; parallel scenarios in FR-003/031/033/034/040 |
 | Architect 9, QA 5 | Prorata day count, rounding, leap year, price date | Fixed — FR-008 (inclusive days, term-length divisor, ceil once on total, cap, price locked at request) + scenarios |
 | Security 5, Architect 10 | Public form abuse | Fixed — NFR-022, FR-002 order expiry & non-disclosure |
@@ -57,7 +57,7 @@
 
 ## 4. Checklist (requirement-validation)
 - [x] Every goal traces to ≥1 requirement (§3 "Traced to").
-- [x] Every FR has acceptance criteria (FR-001…FR-063, all with Gherkin); every NFR has a verification method.
+- [x] Every FR has acceptance criteria (46 FRs, FR-001…FR-062, all with Gherkin); every NFR has a verification method.
 - [x] Contradictions resolved (FR-010 vs FR-005/007/024; FR-021 vs FR-023; FR-052 premise) or escalated as open questions.
 - [x] Feasibility risks noted with owners (§12; DMS multi-tenant risk High).
 - [x] Open questions OQ-02..09 answered by the user (2026-12-09) → applied in v0.3.
@@ -75,5 +75,27 @@
 | 08 | Driver/Helper app not bound to license | FR-010, FR-053 exclusion |
 | 09 | MFA mandatory for Super Admin | FR-026 confirmed |
 
-## 5. Result
-**Not yet passed.** v0.2 addresses all reviewer findings; gate S2 can pass once the user answers the open questions in PRD §14 and the provisional requirements are confirmed or adjusted. A focused re-review is needed only for requirements that change as a result.
+## 6. Re-review of v0.3 (focused on changed requirements)
+| Reviewer | Verdict | v0.1 blockers | New findings |
+|---|---|---|---|
+| system-architect | PASS WITH CHANGES | All resolved | 3 major, 2 minor |
+| security-engineer | PASS WITH CHANGES | — | 5 major, 1 minor |
+| qa-engineer | PASS WITH CHANGES | All resolved (B1–B7) | 6 major, 3 minor |
+
+| Finding | Disposition in v0.4 |
+|---|---|
+| Tenant selection at system login; token/tenant binding (Arch 1–2, Sec 3) | Fixed — FR-023 (picker in EBP after valid credentials, one tenant per verification, token bound to account+tenant+system), FR-028 (explicit tenant per request, checks on current tenant), NFR-021 per (account, tenant) |
+| DMS web vs app enforcement (Arch 3, Sec 6) | Fixed — new FR-055 (separate credentials/endpoints, tenant-bound, rate-limited, audited) |
+| Email change leak & takeover path (Sec 4, QA 4, Arch 4) | Fixed — FR-025: only the account holder changes their own email; Super Admin cannot |
+| Invite acceptance by existing account (Sec 1) | Fixed — FR-033 uniform initial page, acceptance only by session with the invited email |
+| Reactivation consent & gaps (Sec 2, QA 5) | Fixed — FR-043 (account-id match, consent with authentication, slot while pending, 72 h expiry returns slot, no old assignments/Super Admin, concurrency). **Kept 72 h** instead of the suggested ≤24 h to stay consistent with the user's 3-day invitation decision; mitigated by single-use + email binding |
+| Tenant-scoped audit/profile (Sec 5, Arch 4) | Fixed — FR-020, FR-039, FR-042 (account-level log for owner only) |
+| Sync key (Arch 5) | Fixed — FR-051/052 key = (account id, tenant id) |
+| FR-012 off-by-one (QA 1) | Fixed — §7.0 day-count rule; warning from 2027-12-01; boundary, email outline, post-renewal scenarios |
+| FR-010 allow-list incomplete (QA 2) | Fixed — allow/deny list extended; **Operator emergency deactivation (Sec note) → OQ-10** and **Driver/Helper master data → OQ-11**, both provisional pending the user |
+| Pending add-on orders at expiry/renewal (QA 3) | Fixed — §7.0 rule + FR-007 scenario |
+| FR-028 missing cases (QA 6) | Fixed — zero memberships, privilege bleed, two tabs |
+| FR-039/040 wording, FR-053 boundary, traceability, ordering, FR-063 row (QA 7–9, Arch 4) | Fixed |
+
+## 7. Result
+**Ready for approval once OQ-10 and OQ-11 are answered.** All blockers from v0.1 are resolved and confirmed by the three reviewers; all v0.3 re-review findings are addressed in v0.4. If the user's answers to OQ-10/11 differ from the provisional text, only FR-010 changes and no further review is needed beyond a QA check of its scenarios.
