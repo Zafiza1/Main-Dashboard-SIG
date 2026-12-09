@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Stage | 1 — Discovery & Brainstorming |
-| Version | 0.8 |
+| Version | 1.0 |
 | Author | product-analyst |
-| Status | In review |
-| Approval | [APR-0001](../approvals/APR-0001.md) (Pending) |
+| Status | Approved |
+| Approval | [APR-0001](../approvals/APR-0001.md) (Approved with conditions, 2026-12-09) |
 | Sumber | Penjelasan konsep dari user (2026-12-09) + jawaban open questions putaran 1–7 (2026-12-09); pembahasan lanjutan dengan atasan menyusul |
 
 ## 1. Problem
@@ -204,3 +204,4 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | 0.6 | 2026-12-09 | Jawaban user: undangan berlaku 3 hari, kedaluwarsa → slot kembali; slot tambahan prorata; uji coba dicatat manual; akun Driver/Helper dibuat Super Admin, login username + password; boleh >1 Super Admin; riwayat pengguna terhapus permanen ada. Rekomendasi Console + Portal satu backend (§8). OQ-F & G diperjelas dengan contoh; OQ-N2, E2, H2 baru | product-analyst |
 | 0.7 | 2026-12-09 | Jawaban user: Super Admin tambahan pakai slot, Super Admin terakhir tak bisa dihapus; sistem bisa ditambah saat lisensi berjalan; satu pintu — pengguna web & role hanya dikelola Super Admin di portal, Driver/Helper di master data DMS; hapus pengguna nonaktif di semua sistem | product-analyst |
 | 0.8 | 2026-12-09 | Jawaban user: setuju Console + Portal satu backend dengan syarat tanpa celah keamanan. Semua open question portal terjawab; status → In review (siap gate S1) | product-analyst |
+| 1.0 | 2026-12-09 | Gate S1 disetujui (APR-0001, Approved with conditions) | product-analyst |
