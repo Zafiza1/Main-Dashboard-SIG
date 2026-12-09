@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 4 — UI/UX Design |
-| Version | 0.4 |
+| Version | 0.5 |
 | Author | ui-ux-designer |
 | Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002; v1.1: FR-015..019, FR-044..049; v1.2: resolusi R-03..R-12, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
 | Status | Approved |
@@ -46,7 +46,7 @@ EBP
 |   |-- /operator/pesanan/:id         Detail: konfirmasi / tolak        [O]
 |   |-- /operator/harga               Daftar harga                      [O]
 |   |-- /operator/lisensi             Status lisensi semua tenant (baca)[O]
-|   |-- /operator/akun                Nonaktifkan & pulihkan akun/MFA   [O]   (FR-045)
+|   |-- /operator/akun                Nonaktifkan, mulai pemulihan akun/MFA, antrian persetujuan Operator kedua   [O]   (FR-045)
 |   |-- /operator/audit               Log audit Operator                [O]
 |   `-- /operator/profil              Nama, password, MFA               [O]
 |
@@ -61,6 +61,8 @@ EBP
 |   |-- /reset-password/:token        Atur password baru                [P (token)]
 |   |-- /aktivasi/:token              Aktivasi pembeli / aktivasi ulang [P (token)]
 |   |-- /aktivasi/kirim-ulang         Kirim ulang aktivasi (publik, respons seragam) [P]  (FR-017)
+|   |-- /pemulihan/batalkan/:token    Batalkan pemulihan akun (email pemberitahuan) [P (token)]  (FR-045)
+|   |-- /pemulihan/:token             Atur password baru setelah pemulihan Operator [P (token)]  (FR-045)
 |   |-- /undangan/:token              Pendaftaran/penerimaan undangan   [P (token)]
 |   |-- /email/konfirmasi/:token      Konfirmasi email baru             [P (token)]
 |   |-- /profil                       Profil akun (nama, password, email, MFA, log aktivitas akun) [Akun]
@@ -139,7 +141,7 @@ Guard dijalankan di klien (UX) **dan** server (otoritas). Status ditentukan serv
 
 | Status | Definisi | Rute diizinkan | Redirect |
 |---|---|---|---|
-| A. Anonim | Tanpa sesi | `/beli*`, `/masuk`, `/masuk/sistem/:kode`, `/lupa-password`, `/reset-password/:token`, `/aktivasi/*`, `/undangan/:token`, `/email/konfirmasi/:token`, `/operator/masuk` | Rute terproteksi -> `/masuk?kembali=<path>` (Portal) atau `/operator/masuk` (Operator) |
+| A. Anonim | Tanpa sesi | `/beli*`, `/masuk`, `/masuk/sistem/:kode`, `/lupa-password`, `/reset-password/:token`, `/aktivasi/*`, `/pemulihan/*`, `/undangan/:token`, `/email/konfirmasi/:token`, `/operator/masuk` | Rute terproteksi -> `/masuk?kembali=<path>` (Portal) atau `/operator/masuk` (Operator) |
 | B. MFA tertunda | Kredensial valid, TOTP belum diverifikasi | `/masuk/mfa`, `/masuk/mfa/pemulihan`, Keluar | Semua rute lain -> `/masuk/mfa`; berlaku sama untuk alur S15 |
 | C. Sesi terbatas — hanya ganti password | Pasca pemulihan akun/MFA (FR-045) | Layar "Atur password baru", Keluar | Semua rute lain -> layar ganti password; setelah sukses -> status D |
 | D. Hanya daftar MFA | Super Admin/Operator tanpa MFA, atau MFA baru dipulihkan | `/mfa/daftar` (S11), Keluar | Semua rute lain -> `/mfa/daftar`; setelah selesai -> tujuan semula (allow-list di bawah), atau ke S15 bila asalnya login-sistem |
@@ -181,6 +183,14 @@ Elemen UI berikut bergantung pada field yang belum ada di PRD/kontrak; ditandai 
 | "Sisa N kode" pemulihan | S13 | Field `sisaKodePemulihan` (jumlah awal 10 ditetapkan PRD §7.6) |
 | Konflik versi "Data berubah. Memuat ulang…" | S07, S22, S23 | Header/field versi (ETag) pada resource; tanpa itu pesan galat umum |
 | Sumber kontak Operator | S13 | Variabel build vs endpoint konfigurasi publik — diputuskan di S5 |
+
+### 3.0.7 Panduan UX untuk sistem terintegrasi (sisi DMS; di luar cakupan UI EBP)
+Hanya catatan dan microcopy; implementasi ada di repo sistem (mis. DMS).
+- **Sesi sistem gagal-tertutup (fail closed)**: bila EBP tidak dapat dihubungi saat sistem memvalidasi/memperbarui sesi (FR-023c, ADR-0005/0006), sesi di sistem **berakhir**; sistem tidak melanjutkan sesi basi. Tampilkan halaman/dialog yang jelas, bukan galat teknis kosong, dan arahkan ke login EBP-hosted (S15) untuk mencoba lagi.
+- **Batas idle sesi sistem = 30 menit**; peringatan 2 menit sebelumnya dengan pola IdleDialog yang sama (3.0.3), nilai dari server.
+- Bahasa Indonesia, tanpa menyebut detail teknis (host, kode status); status Hanya baca memakai teks banner yang sama dengan Portal (S32).
+- Microcopy rujukan (4.2): "Sesi berakhir karena layanan EBP tidak dapat dihubungi; coba masuk lagi" dan "Layanan tidak dapat diverifikasi saat ini. Coba lagi nanti."
+- Jangan menyimpan atau menampilkan password; login selalu lewat halaman EBP (S15).
 
 ### S01 Pembelian lisensi — `/beli` (P) — FR-001, FR-002, NFR-015, NFR-022
 ```
@@ -347,16 +357,41 @@ Tanpa daftar dan tanpa pencarian bebas: satu field **email persis**. Operator ti
 |  di semua perusahaan dalam 60 detik; semua sesi dicabut.         |
 |  [ Nonaktifkan seluruh akun ]  (dialog + autentikasi ulang)      |
 |                                                                  |
-| TAB B (semua status akun): Pulihkan  (UF-27)                     |
-|  [x] Identitas pemilik sudah diverifikasi di luar aplikasi       |
-|  Catatan verifikasi * [__________________________]               |
+| TAB B (semua status akun): Mulai pemulihan  (UF-27, FR-045)      |
+|  [x] Identitas pemilik sudah diverifikasi di luar aplikasi (SOP) |
+|  Catatan verifikasi * [__________________________]  (wajib)      |
 |  [ ] Pulihkan akun (hanya bila Dinonaktifkan)                    |
 |  [ ] Pulihkan MFA (perangkat dan kode pemulihan hilang)          |
-|  Setelah pulih pemilik wajib mengganti password dan mendaftar    |
-|  ulang MFA.   [ Pulihkan ]                                       |
+|  Dampak (ditampilkan sebelum mulai):                             |
+|   - Password lama LANGSUNG tidak berlaku dan semua sesi dicabut. |
+|   - Tautan pemulihan hanya dikirim ke email TERDAFTAR akun;      |
+|     Operator tidak dapat mengetik atau mengubah alamat tujuan.   |
+|   - Masa tunggu >= 24 jam sebelum tautan dapat dipakai.          |
+|   - Pemilik dan semua Super Admin terkait diberi tahu + tautan   |
+|     batalkan.                                                    |
+|   [ ] Akun ini Super Admin: butuh persetujuan Operator kedua.    |
+|  [ Mulai pemulihan ]  (dialog + autentikasi ulang)               |
+|                                                                  |
+| TAB C: Persetujuan pemulihan (antrian Operator kedua)            |
+|  Akun             Dimulai oleh  Catatan        Status   Aksi     |
+|  Budi S. (b***)   Operator A    "KTP cocok.."  Menunggu [Setujui]|
+|  Sari W. (s***)   Anda (Op. B)  "..."          Menunggu  -       |
+|   ^ baris yang Anda mulai sendiri tidak dapat Anda setujui:      |
+|     "Persetujuan harus dari Operator lain."                      |
 +------------------------------------------------------------------+
+Status pemulihan pada kartu hasil (Tab B) — status `recovery_cooling`:
+ [Menunggu persetujuan Operator kedua]  atau
+ [Masa tunggu pemulihan]  Tautan baru dapat dipakai dalam 23:41:07
+                          (selesai 10 Des 2027, 14:02 WIB)   [Kirim ulang pemberitahuan]
+ Sisa waktu = hitung mundur dari `coolingEndsAt` (stempel server, WIB); teks statis
+ berisi tanggal-waktu absolut (hitung mundur tidak diumumkan tiap detik; role=timer
+ dengan aria-live="off", pembaruan terbaca hanya saat diminta); tombol Batalkan
+ pemulihan tersedia untuk Operator pemrakarsa.
 ```
-- Pemulihan MFA (FR-045, UF-27) memakai Tab B pada akun **Aktif** maupun Dinonaktifkan; kedua kotak dapat dipilih bersamaan. MFA lama dicabut, password lama wajib diganti, dan pemilik daftar ulang MFA saat login berikutnya (S11); sesi lama dicabut.
+- **Alur mulai pemulihan** (API O-23): `identityVerified` dan catatan **wajib**; hasil `202` dengan status `recovery_cooling` dan `coolingEndsAt`; bila akun adalah Super Admin di >= 1 tenant (`requiresSecondApproval` — satu-satunya sinyal tenant yang terlihat Operator) kartu menampilkan "Menunggu persetujuan Operator kedua" dan masa tunggu 24 jam **baru berjalan setelah persetujuan** (O-24).
+- **Antrian persetujuan (Tab C)**: hanya pemulihan Super Admin yang menunggu; Operator berbeda menekan [Setujui] (dialog dampak + autentikasi ulang password + MFA; catatan wajib). **Operator yang sama tidak dapat menyetujui permintaannya sendiri**: tombol `aria-disabled` dengan alasan terlihat "Persetujuan harus dari Operator lain." (server 403 tetap menegakkan). Daftar berpaginasi 25/halaman, tanpa ekspor.
+- Status akun yang ditampilkan: Aktif · Dinonaktifkan · **Masa tunggu pemulihan** (`recovery_cooling`) · **Menunggu persetujuan** (`recovery_pending`). Selama status ini akun tidak dapat login.
+- Pemulihan MFA (FR-045, UF-27) memakai Tab B pada akun **Aktif** maupun Dinonaktifkan; kedua kotak dapat dipilih bersamaan. Password lama langsung tidak berlaku dan sesi dicabut saat pemulihan dimulai; TOTP dan kode pemulihan lama dihapus saat tautan dipakai; pemilik lalu mengganti password dan daftar ulang MFA (S11) lewat sesi terbatas.
 - Peringatan sebelum menonaktifkan: "Bila akun ini Super Admin terakhir sebuah perusahaan, perusahaan itu sementara tanpa Super Admin aktif sampai akun dipulihkan." (tanpa menyebut nama perusahaan agar Operator tetap tidak melihat data tenant).
 - Akun **Operator** tidak dipulihkan di layar ini: dipulihkan Admin teknis di luar aplikasi (FR-045).
 
@@ -364,7 +399,8 @@ Tanpa daftar dan tanpa pencarian bebas: satu field **email persis**. Operator ti
 |---|---|
 | Loading | "Memeriksa…" pada tombol; hasil sebelumnya dikosongkan. |
 | Empty | Belum memeriksa: hanya field email + teks "Masukkan email persis akun yang dilaporkan." |
-| Error | Email tak ditemukan **atau** tak dapat dinonaktifkan: pesan netral "Akun tidak ditemukan atau tidak dapat diproses." (FR-045). Tanpa alasan/catatan: "Alasan wajib diisi." / "Catatan verifikasi wajib diisi." (ditolak). Sudah dinonaktifkan oleh Operator lain: "Status akun berubah. Memuat ulang…". |
+| Error | Email tak ditemukan **atau** tak dapat dinonaktifkan: pesan netral "Akun tidak ditemukan atau tidak dapat diproses." (FR-045). Tanpa alasan/catatan: "Alasan wajib diisi." / "Catatan verifikasi wajib diisi." (ditolak); `identityVerified` tidak dicentang: "Konfirmasi verifikasi identitas diperlukan." Sudah dinonaktifkan/diubah oleh Operator lain (412): "Status akun berubah. Memuat ulang…". Setujui oleh Operator yang sama (403): "Persetujuan harus dari Operator lain." Sudah disetujui/dibatalkan (409): "Pemulihan ini sudah disetujui atau dibatalkan." Batas laju lookup (429, 30/jam): "Terlalu banyak pencarian. Coba lagi nanti." |
+| Pemulihan berjalan | Kartu hasil menampilkan status Masa tunggu/Menunggu persetujuan dengan hitung mundur `coolingEndsAt`; tombol [Mulai pemulihan] disembunyikan (tidak ada pemulihan ganda); loading/kosong/galat antrian Tab C mengikuti pola 3.0. |
 | Read-only | Tidak ada pembatasan (diizinkan, FR-010); tidak ada banner tenant karena Operator tak memilih tenant. |
 | Audit | Teks: "Semua langkah dicatat di log audit Operator dan log tenant terkait." |
 
@@ -440,14 +476,19 @@ Tidak bisa mengakses aplikasi? Gunakan kode pemulihan
 | Kembali ke kode autentikator               |
 | ------------------------------------------ |
 | Perangkat dan kode pemulihan hilang?       |
-| Pemulihan MFA dilakukan Operator EBP       |
-| setelah identitas Anda diverifikasi di     |
-| luar aplikasi. Hubungi Operator EBP:       |
+| Pemulihan dimulai Operator EBP setelah     |
+| identitas Anda diverifikasi di luar        |
+| aplikasi. Hubungi Operator EBP:            |
 | {kontak dari konfigurasi; bukan hardcode}  |
+| Penting: begitu pemulihan dimulai, password|
+| lama Anda langsung tidak berlaku. Tautan   |
+| hanya dikirim ke email terdaftar setelah   |
+| masa tunggu minimal 24 jam.                |
 +--------------------------------------------+
 ```
 - Berhasil dengan kode pemulihan: "Kode pemulihan terpakai. Sisa N dari 10 kode." (N = field `sisaKodePemulihan`, [A-API]; jumlah 10 ditetapkan PRD §7.6) + saran daftar ulang MFA di Profil. Error: "Kode pemulihan tidak valid atau sudah dipakai."
 - **Jalur MFA hilang (FR-045)**: tidak ada pemulihan mandiri; pemilik menghubungi Operator (kontak tampil di layar ini, bukan alamat email yang dibangun otomatis), Operator memverifikasi identitas di luar aplikasi dan memakai S07 Tab B. Kontak Operator dibaca dari konfigurasi (sumber: variabel build vs endpoint konfigurasi publik — diputuskan di S5) dan SOP verifikasi identitas didefinisikan di S7 (PRD v1.2); layar tidak memodelkan verifikasi. Setelah pulih: login -> **sesi terbatas** yang hanya mengizinkan ganti password ("Atur password baru", pola S28 tanpa token; navigasi lain dikunci, hanya Keluar) -> **daftar ulang MFA** (S11, kode pemulihan baru) -> Beranda. Pesan di layar pemulihan: "Akun Anda telah dipulihkan. Atur password baru dan daftarkan ulang verifikasi dua langkah."
+- **Pengaman pemulihan (PRD v1.3, FR-045)**: password lama **segera tidak berlaku**; tautan pemulihan **hanya ke email terdaftar** (pemilik yang tidak lagi menguasai email itu tidak dapat dipulihkan lewat jalur ini — layar menyebut: "Anda perlu akses ke email terdaftar. Bila tidak, hubungi Admin teknis EBP"); masa tunggu >= 24 jam; pemilik menerima email pemberitahuan dengan tautan batalkan (S35); halaman tautan pemulihan = S36.
 - Akun Operator yang kehilangan MFA: Admin teknis (di luar aplikasi); layar yang sama menampilkan "Hubungi Admin teknis EBP" pada varian `/operator/masuk`.
 - Bila Super Admin terakhir kehilangan MFA, tenant sementara tanpa Super Admin aktif sampai dipulihkan (FR-045); pengguna biasa melihat banner Beranda biasa, tanpa tindakan baru.
 
@@ -1012,6 +1053,59 @@ Halaman hasil: "Email Anda telah diperbarui ke baru@x.id. Silakan masuk lagi." /
 
 ---
 
+### S35 Batalkan pemulihan akun (tautan dari email pemberitahuan) — `/pemulihan/batalkan/:token` (P) — FR-045 (v1.3), API P-16
+**Email pemberitahuan** (dikirim saat pemulihan dimulai — atau, untuk akun Super Admin, saat disetujui dan masa tunggu mulai — dan lagi saat tautan pemulihan dikirim; ke email terdaftar pemilik **dan semua Super Admin** di semua tenant akun itu):
+```
+Subjek: Permintaan pemulihan akun EBP — batalkan bila bukan Anda
+Operator EBP memulai pemulihan untuk akun {nama} ({email tersamarkan}).
+Password lama akun ini sudah tidak berlaku. Tautan pemulihan akan dikirim ke email
+terdaftar setelah {tanggal-waktu WIB} (masa tunggu minimal 24 jam).
+Bila Anda tidak mengajukan atau tidak mengenali permintaan ini:
+   [ Bukan saya — batalkan pemulihan ]   (tautan sekali pakai)
+(Penerima Super Admin: "Anda menerima ini karena {nama} adalah Super Admin di {Perusahaan}.")
+```
+Landing (token diverifikasi saat memuat; tanpa sesi):
+```
++--------------------------------------------+
+| Batalkan pemulihan akun?                   |
+| Pemulihan untuk {nama} ({email tersamarkan})|
+| akan dihentikan. Akun tetap nonaktif sampai |
+| Operator EBP menindaklanjuti.              |
+| [ Ya, batalkan pemulihan ]   [ Tutup ]     |
++--------------------------------------------+
+Sukses: "Pemulihan dibatalkan. Operator EBP dan pemilik akun telah diberi tahu."
+```
+| Status | Perilaku |
+|---|---|
+| Loading | "Memeriksa tautan…" |
+| Empty | Tanpa token: pesan seragam di bawah. |
+| Error | **Seragam** untuk kedaluwarsa/terpakai/tidak dikenal: "Tautan tidak valid atau sudah tidak berlaku." (404 `LINK_INVALID`, 429: "Terlalu banyak percobaan. Coba lagi beberapa saat."). Tidak membedakan "sudah dibatalkan" dari "tidak ada". |
+| Catatan | Tidak membutuhkan login (penerima bisa Super Admin tenant lain); tidak menampilkan data tenant selain nama akun dan email tersamarkan; referrer disembunyikan (NFR-006). Satu klik konfirmasi mencegah pembatalan tak sengaja oleh pemindai email (GET tidak mengubah status). |
+
+### S36 Tautan pemulihan — atur password baru — `/pemulihan/:token` (P) — FR-045 (v1.3), FR-026, NFR-002
+Halaman memakai pola S28 (3.0.5) dan **selalu menyatakan** batas waktu:
+```
++--------------------------------------------------------+
+| Atur password baru untuk akun Anda                      |
+| (i) Tautan pemulihan hanya dapat dipakai setelah masa   |
+|     tunggu 24 jam sejak pemulihan disetujui             |
+|     (paling cepat 10 Des 2027, 14:02 WIB).              |
+| Password baru *  [______] [Lihat]                       |
+| Ulangi password * [______]                              |
+| [ Simpan password ]                                     |
+| Setelah ini Anda mendaftarkan ulang verifikasi dua      |
+| langkah (bila dipulihkan) lalu masuk.                   |
++--------------------------------------------------------+
+```
+| Status | Perilaku |
+|---|---|
+| Loading | "Memeriksa tautan…" |
+| Error | Dibuka **sebelum** masa tunggu selesai: "Tautan ini baru dapat dipakai setelah {tanggal-waktu WIB}." (formulir dinonaktifkan; tanggal dari server; tidak dihitung dari jam perangkat). Tautan tidak valid/kedaluwarsa/dibatalkan/terpakai: pesan seragam "Tautan tidak valid atau sudah tidak berlaku. Hubungi Operator EBP." Password < 12 / tidak sama / bocor: pola 3.0.5. |
+| Sukses | Password diganti -> bila `recoverMfa`: sesi terbatas -> S11 (TOTP + kode pemulihan baru) -> Beranda; bila hanya akun: login normal. Teks: "Akun Anda telah dipulihkan." |
+| Catatan | Tautan hanya dikirim ke email terdaftar (ADR-0012); bila implementasi mengirim tautan hanya setelah masa tunggu, pesan "sebelum masa tunggu" jarang muncul tetapi tetap ditangani (konfirmasi urutan di UF-27). |
+
+---
+
 ## 4. Microcopy (Bahasa Indonesia)
 
 ### 4.1 Pesan generik wajib anti-enumerasi
@@ -1068,6 +1162,17 @@ Halaman hasil: "Email Anda telah diperbarui ke baru@x.id. Silakan masuk lagi." /
 | Pembeda tenant (FR-047) | "{Perusahaan} · {Kota}" (+ "(#ID pendek)" bila masih sama) |
 | Peringatan idle (FR-049) | "Sesi Anda akan berakhir dalam 2:00 karena tidak ada aktivitas. [Tetap masuk]" |
 | Aktivitas akun (FR-044) | "Hanya Anda yang dapat melihat riwayat ini." |
+| Sistem: sesi berakhir karena EBP tak terjangkau (FR-023c, fail closed) | "Sesi berakhir karena layanan EBP tidak dapat dihubungi; coba masuk lagi." |
+| Sistem: sesi idle (30 menit) | "Sesi Anda akan berakhir dalam 2:00 karena tidak ada aktivitas. [Tetap masuk]" |
+| Operator: mulai pemulihan — konfirmasi (FR-045 v1.3) | "Mulai pemulihan untuk {nama}? Password lama langsung tidak berlaku dan sesi dicabut. Tautan hanya dikirim ke email terdaftar setelah masa tunggu minimal 24 jam. Pemilik dan semua Super Admin terkait diberi tahu dan dapat membatalkan." |
+| Operator: butuh persetujuan kedua | "Akun ini Super Admin. Pemulihan menunggu persetujuan Operator lain; masa tunggu 24 jam dimulai setelah disetujui." |
+| Operator: persetujuan oleh pemrakarsa | "Persetujuan harus dari Operator lain." |
+| Operator: masa tunggu pemulihan | "Masa tunggu pemulihan. Tautan baru dapat dipakai setelah {tanggal-waktu WIB}." |
+| Email pemberitahuan pemulihan (pemilik dan Super Admin) | "Operator EBP memulai pemulihan akun {nama}. Password lama sudah tidak berlaku. Bila bukan Anda atau Anda tidak mengenalinya, batalkan sekarang." [Bukan saya — batalkan pemulihan] |
+| Pembatalan pemulihan sukses (S35) | "Pemulihan dibatalkan. Operator EBP dan pemilik akun telah diberi tahu." |
+| Tautan pemulihan dibuka sebelum waktunya (S36) | "Tautan ini baru dapat dipakai setelah {tanggal-waktu WIB}." |
+| Tautan pemulihan/batalkan tidak berlaku | "Tautan tidak valid atau sudah tidak berlaku." |
+| S13: password langsung tidak berlaku | "Begitu pemulihan dimulai, password lama Anda langsung tidak berlaku. Tautan hanya dikirim ke email terdaftar setelah masa tunggu minimal 24 jam." |
 
 Gaya: kalimat aktif; tidak menyalahkan pengguna; satu pesan = satu langkah berikut; istilah teknis (token, TOTP) dijelaskan ("kode 6 digit dari aplikasi autentikator"); email transaksional memakai nada dan tanggal yang sama.
 
@@ -1123,7 +1228,7 @@ Catatan kontras:
 | Elevasi | `glass` (shadow + inset highlight) untuk panel; dialog `glass` + scrim `rgba(2,6,18,.7)` |
 | Target sentuh | min **44x44 px** di mobile (AA 2.2: min 24x24 px); jarak antar target >= 8 px |
 | Z-index | konten 0, bilah atas 30, panel/popover 40, dialog 50, toast 60 |
-| Gerak | durasi 150–350 ms, `ease-out`; semua non-esensial dimatikan bila `prefers-reduced-motion` |
+| Gerak | durasi 150–350 ms, `ease-out`; semua non-esensial dimatikan bila `prefers-reduced-motion`; **`framer-motion` hanya di Beranda** (§6 butir e), di tempat lain CSS |
 
 ### 5.4 Komponen dan status
 | Komponen | Varian | Status yang harus dirancang |
@@ -1160,7 +1265,8 @@ Catatan kontras:
 | Accordion | baris rinci audit | tertutup/terbuka (`aria-expanded`), fokus |
 | Wizard / Stepper | MFA 3 langkah (S11), undangan 2 langkah (S25), login-sistem (S15) | langkah aktif/selesai/terkunci, `aria-current="step"`, kembali tanpa kehilangan isian |
 | ReauthDialog | angkat/cabut Super Admin, ubah email, nonaktifkan akun | idle, memproses, password/MFA salah, batas laju |
-| QR | kode QR MFA | **dependensi baru untuk S5** (pustaka QR sisi klien, lazy, tanpa layanan luar); gagal -> kunci manual tetap tampil |
+| QR | kode QR MFA | pustaka QR sisi klien, lazy hanya di S11, tanpa layanan luar; pilihan pustaka mengikuti **ADR-0001/ADR-0012** (saat ini `qrcode`, MIT; bandingkan ukuran gzip sebelum dikunci) — bukan lagi dependensi terbuka; gagal -> kunci manual tetap tampil |
+| CountdownTimer | hitung mundur masa tunggu pemulihan (S07) | `role="timer"`, `aria-live="off"`, teks tanggal-waktu absolut selalu ada, selesai -> "Siap" |
 | Stylesheet cetak kode pemulihan | `@media print` S11 | hanya blok kode + judul, tanpa navigasi/banner, hitam di atas putih, font monospace >= 12 pt |
 | Utilitas salin/unduh | salin (Clipboard API + fallback `execCommand`/seleksi), unduh `.txt` (Blob lokal) | tersalin (`role=status`), gagal salin (tampil teks terpilih), tanpa jaringan |
 | IdleDialog | `alertdialog` peringatan sesi (3.0.3) | hitung mundur, diperpanjang, berakhir; tertutup di semua tab saat diperpanjang |
@@ -1243,7 +1349,7 @@ Aturan per elemen:
 - **Host Portal vs area Operator**: cara frontend membedakan keduanya (host/path terpisah) diputuskan di ADR S5 bersama keputusan satu SPA vs build terpisah.
 - **Chip & banner**: membungkus baris; tidak memotong tanggal habis.
 - **Pengujian**: 360x640, 390x844, 768x1024, 1280x800, 1920x1080; Chrome/Edge/Firefox 2 versi terakhir (NFR-017).
-- **Batasan build** (bentuk SPA tunggal vs build terpisah diputuskan di ADR S5; desain hanya menetapkan batasan): (a) three.js/R3F/drei dimuat **hanya** pada rute Beranda lewat impor dinamis setelah probe WebGL lulus; tidak ada di rute lain; (b) **anggaran bundel awal** (JS gzip, usulan; verifikasi di S9) <= 150 KB untuk rute Console publik, Auth, dan Operator, <= 250 KB untuk rute Portal non-Beranda; (c) font self-host `font-display: swap`, subset Latin; (d) pustaka QR (S11) dimuat lazy hanya di S11 dan dicatat sebagai **dependensi baru untuk S5**.
+- **Batasan build** (bentuk SPA tunggal vs build terpisah diputuskan di ADR S5; desain hanya menetapkan batasan): (a) three.js/R3F/drei dimuat **hanya** pada rute Beranda lewat impor dinamis setelah probe WebGL lulus; tidak ada di rute lain; (b) **anggaran bundel awal** (JS gzip, usulan; verifikasi di S9) <= 150 KB untuk rute Console publik, Auth, dan Operator, <= 250 KB untuk rute Portal non-Beranda; (c) font self-host `font-display: swap`, subset Latin; (d) pustaka QR (S11) dimuat lazy hanya di S11; **pilihan pustaka final per ADR-0001/ADR-0012** (bukan lagi dependensi terbuka); (e) **`framer-motion` dibatasi pada Beranda** (chunk portal-home, bersama panel detail/scene); semua transisi lain (dialog, drawer, menu, toast, banner) memakai CSS (`transition`/`@keyframes`) dan menghormati `prefers-reduced-motion`; `TopNavigation` yang kini memakai `AnimatePresence` menggantinya dengan CSS di luar Beranda; (f) **CSRF**: klien membaca cookie **`__Host-XSRF-TOKEN`** dan mengirimnya sebagai header `X-XSRF-TOKEN` pada semua POST/PUT/PATCH/DELETE ber-cookie sesi; membaca ulang setelah login, MFA, atau perubahan status sesi (API §3.1); POST publik tanpa sesi tidak memerlukannya.
 
 ---
 
@@ -1332,7 +1438,7 @@ Hasil review: **tidak ada pelanggaran WCAG 2.2 AA pada tingkat rancangan, dengan
 | S04 Operator: konfirmasi/tolak | FR-003, FR-004, FR-008 |
 | S05 Operator: daftar harga | FR-013, FR-046 |
 | S06 Operator: lisensi tenant | FR-011 (sisi Operator, §5.1), FR-060 |
-| S07 Operator: nonaktifkan & pulihkan akun/MFA | FR-010, FR-045, FR-042 |
+| S07 Operator: nonaktifkan, mulai pemulihan akun/MFA, antrian persetujuan kedua | FR-010, FR-045 (v1.3), FR-042 |
 | S08 Operator: log audit | FR-042 |
 | S10 Login (+varian Operator) | FR-020, FR-014, FR-045, NFR-003 |
 | S11 MFA pendaftaran | FR-026, FR-024, FR-045 |
@@ -1359,8 +1465,11 @@ Hasil review: **tidak ada pelanggaran WCAG 2.2 AA pada tingkat rancangan, dengan
 | S32 Hanya baca | FR-010, FR-012, FR-053 |
 | S33 Konfirmasi email | FR-025 |
 | S34 Halaman sistem | FR-027, FR-028, FR-060 |
+| S35 Batalkan pemulihan akun (tautan email) + email pemberitahuan | FR-045 (v1.3), NFR-004, NFR-006 |
+| S36 Tautan pemulihan — atur password baru | FR-045 (v1.3), FR-026, NFR-002 |
+| 3.0.7 Panduan UX sistem terintegrasi (catatan, bukan layar EBP) | FR-023 (c), FR-027, FR-053 |
 
-Total: **33 layar bernomor** (S01–S08, S10–S34; S09 sengaja dilewati agar blok Operator dan Auth rapi) ditambah pola global 3.0 dan komponen banner 3.0.1.
+Total: **35 layar bernomor** (S01–S08, S10–S36; S09 sengaja dilewati agar blok Operator dan Auth rapi) ditambah pola global 3.0 dan komponen banner 3.0.1.
 
 ### 8.2 FR -> Layar (cek kelengkapan)
 | FR | Layar | FR | Layar |
@@ -1370,7 +1479,7 @@ Total: **33 layar bernomor** (S01–S08, S10–S34; S09 sengaja dilewati agar bl
 | FR-003 | S03, S04 | FR-038 | S22, S16 (kosong) |
 | FR-004 | S04, S26 | FR-039 | S19, S23, S31 |
 | FR-015 | S02 (email saja, tanpa halaman status) | FR-044 | S29 |
-| FR-016 | S02, S03, S17, S18 | FR-045 | S07, S13, S10 (varian Operator), S11 |
+| FR-016 | S02, S03, S17, S18 | FR-045 | S07, S13, S10 (varian Operator), S11, S35, S36 |
 | FR-017 | S26 | FR-046 | S24, S05 (Admin teknis tanpa UI) |
 | FR-018 | S20, S21 | FR-047 | S03, S14, S17, S19, S31 |
 | FR-019 | S22, S23, S19 | FR-048 | S25, S29 |
@@ -1558,6 +1667,7 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-09 | ui-ux-designer | Draf awal dari PRD-0001 v1.0; SYSTEM-FLOW belum tersedia. |
+| 0.5 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.3 (FR-045 diperkeras, OD-8), API-SPEC v0.3, ADR-0001/0005/0006/0012: S07 mulai pemulihan dengan catatan wajib, status `recovery_cooling` + hitung mundur, antrian persetujuan Operator kedua (Operator sama tidak dapat menyetujui sendiri); layar baru S35 (batalkan pemulihan dari email pemberitahuan ke pemilik + semua Super Admin) dan S36 (tautan pemulihan, menyatakan baru dapat dipakai setelah masa tunggu 24 jam); S13: password lama langsung tidak berlaku dan tautan hanya ke email terdaftar; 3.0.7 panduan sesi sistem fail closed dan idle 30 menit; microcopy 4.2; §8 traceability (S35, S36); penyelarasan §5/§6: cookie `__Host-XSRF-TOKEN`, `framer-motion` hanya di Beranda, pustaka QR mengikuti ADR-0001/0012 (bukan dependensi terbuka). |
 | 0.4 | 2026-12-09 | ui-ux-designer | Menanggapi Gate S4 review frontend-engineer (PASS WITH CHANGES), 15 butir Selesai (§9.5): daftar sistem terlihat di Universe + pilihan tanpa pindah fokus/tanpa `setCenterId` + anggaran performa (S16); fallback WebGL/PerformanceMonitor/frameloop/presedensi (7.1, §6); matriks route guard + allow-list + Super Admin tanpa MFA via sistem (3.0.2, menutup §9.4 baris 13); timer sesi stempel server + BroadcastChannel (3.0.3); polling lisensi 60 dtk (3.0.4); pola validasi password (3.0.5); asumsi field API (3.0.6); token format lokal (5.6); pemetaan Tailwind/fontSize/lint (5.7); inventaris komponen lengkap (5.4); satu perilaku aria-disabled, banner anti-terpotong, sticky bersyarat (S32, 3.0.1); tablist + deep-link query (7.1, S19); batasan build (§6). |
 | 0.3 | 2026-12-09 | ui-ux-designer | (Re-check §9.4 terhadap SYSTEM-FLOW v0.3: baris 2, 10, 11, 15, 17, 21, 25 Selesai; baris 13 tetap Terbuka hanya untuk pendaftaran MFA saat login-sistem di UF-15; tanpa kenaikan versi.) Selaras PRD v1.2: R-03..R-12 Selesai (S15 halaman login EBP per sistem dengan password+MFA diketik ulang; S13 kontak dari konfigurasi + sesi terbatas ganti password; S23 cabut Super Admin boleh kosong; S29 pesan ubah email seragam dan login gagal + IP tampil; S17/S32 pembatalan pesanan saat hanya baca, status Dibatalkan resmi; banner tenant tanpa Super Admin di 3.0 dan 4.2). Terbuka tersisa: T-17, T-18. |
 | 0.2 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.1 (FR-015..019, FR-044..049, FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis) dan keputusan user: S07 nonaktifkan/pulihkan akun & MFA (email persis, seluruh akun); jalur MFA hilang (S13); kirim ulang aktivasi publik (S26); hanya baca: batal diizinkan, kirim ulang ditolak (S21, S32); dialog cabut Super Admin (S23); batalkan pesanan (S17); aktivitas akun pindah ke Profil (S29, S30); paginasi tanpa ekspor dan pembeda tenant (S14, S19, S31); pusat 3D netral (S16); peringatan idle (3.0); Admin teknis tanpa UI di M1; §7 ke WCAG 2.2; §8 traceability FR-015..019/044..049; §9 menjadi tabel resolusi + Review S3 terhadap SYSTEM-FLOW v0.2. |
