@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.2 |
+| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.3 |
 | Skill | `skills/product/requirement-validation` |
 | Date | 2026-12-09 |
 | Author (PRD) | product-analyst |
@@ -60,7 +60,20 @@
 - [x] Every FR has acceptance criteria (FR-001…FR-063, all with Gherkin); every NFR has a verification method.
 - [x] Contradictions resolved (FR-010 vs FR-005/007/024; FR-021 vs FR-023; FR-052 premise) or escalated as open questions.
 - [x] Feasibility risks noted with owners (§12; DMS multi-tenant risk High).
-- [ ] **Open questions OQ-02, 02b, 03, 04, 05, 06, 07, 08, 09 answered by the user** — required before APR-0002.
+- [x] Open questions OQ-02..09 answered by the user (2026-12-09) → applied in v0.3.
+
+## 5. v0.3 changes from user answers (focused re-review scope)
+| OQ | Answer | Requirements changed |
+|---|---|---|
+| 02 | No grace period | FR-010 (confirmed) |
+| 02b | Strict read-only — no user removal while expired | FR-010 allow-list narrowed; accepted risk in §12 (reverses reviewer suggestion B2) |
+| 03 | One email may belong to several tenants | FR-061 replaced; new FR-028; FR-020/023/024/025/030/033/039 adjusted |
+| 04 | Reactivate old account | New FR-043 |
+| 05 | Users must see when the license ends | FR-012 → Must, in-portal warning for all users |
+| 06 | Super Admin auto-role in each system | FR-021 confirmed |
+| 07 | Existing DMS data is dummy | FR-063 removed |
+| 08 | Driver/Helper app not bound to license | FR-010, FR-053 exclusion |
+| 09 | MFA mandatory for Super Admin | FR-026 confirmed |
 
 ## 5. Result
 **Not yet passed.** v0.2 addresses all reviewer findings; gate S2 can pass once the user answers the open questions in PRD §14 and the provisional requirements are confirmed or adjusted. A focused re-review is needed only for requirements that change as a result.
