@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Stage | 1 — Discovery & Brainstorming |
-| Version | 0.7 |
+| Version | 0.8 |
 | Author | product-analyst |
-| Status | Draft |
+| Status | In review |
 | Approval | [APR-0001](../approvals/APR-0001.md) (Pending) |
-| Sumber | Penjelasan konsep dari user (2026-12-09) + jawaban open questions putaran 1–6 (2026-12-09); pembahasan lanjutan dengan atasan menyusul |
+| Sumber | Penjelasan konsep dari user (2026-12-09) + jawaban open questions putaran 1–7 (2026-12-09); pembahasan lanjutan dengan atasan menyusul |
 
 ## 1. Problem
 Main_Dashboard ("SIG Central Portal") adalah portal **EBP (Enterprise Business Planning)** yang
@@ -131,7 +131,7 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | Setiap sistem menyediakan endpoint katalog role & endpoint provisioning/de-provisioning user | Assumption | Tinggi | Definisikan kontrak API bersama di Stage 5 (ADR + approval Architecture) |
 | **Keputusan:** 4 role standar menggantikan 9 role DMS saat ini | Risk | Tinggi — RBAC, policy, seeder, UI dan alur approval DMS (APR-0004: approval dept, validasi Distribution, persetujuan darurat oleh Distribution Manager, aplikasi driver) dibangun di atas 9 role | Pemetaan 9 role lama → 4 role + permission per role (menunggu penjelasan lanjutan); perubahan DMS lewat change entry + approval record di repo DMS sebelum diimplementasikan |
 | Satu akun untuk semua sistem, tapi login dilakukan di tiap sistem | Assumption | Tinggi — tiap sistem harus memverifikasi kredensial milik portal (bukan tabel user sendiri) | Cara verifikasi (portal sebagai penyedia identitas / API autentikasi bersama) diputuskan lewat ADR + approval Security/Architecture di S5/S7 |
-| EBP Console dan Portal berbagi data lisensi, slot & pengguna | Risk | Tinggi — bila dibuat dua aplikasi dengan data terpisah, kuota dan status lisensi bisa tidak sinkron | Rekomendasi §8: satu backend dengan dua area (Console & Portal); diputuskan lewat ADR + approval Architecture di S5 |
+| Satu backend melayani Console (pembelian) dan Portal | Risk | Tinggi — satu celah berdampak ke lisensi, pengguna dan semua tenant | Syarat user: tanpa celah. Threat model + RBAC + isolasi tenant di S7, review security-engineer per sprint, audit independen di S10 sebelum rilis; detail arsitektur lewat ADR + approval di S5 |
 | Driver & Helper tidak lewat portal | Risk | Sedang — DMS punya dua jalur login: akun portal (web) dan akun lokal DMS (aplikasi); harus dipastikan akun aplikasi tidak bisa masuk ke web DMS | Pisahkan jalur autentikasi web vs aplikasi di ADR DMS (S5/S7) |
 | EBP Console menerima pembayaran | Risk | Tinggi — payment gateway umumnya berbayar (bertentangan dengan zero-cost mode) dan menyangkut data keuangan | Selama uji coba: pembelian dicatat manual tanpa gateway; gateway perlu approval record Cost + Security (OQ-N) |
 | Kode lisensi & link undangan dikirim via email | Risk | Sedang — link bisa diteruskan/dipakai orang lain | Link sekali pakai, ada masa berlaku, terikat ke email undangan (Stage 7) |
@@ -148,7 +148,7 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | Slot tambahan berlaku 1 tahun sejak dibeli | Ditolak — membingungkan setelah perpanjangan; diganti co-terminus dengan lisensi utama |
 | Driver/Helper memakai slot lisensi | Ditolak — aplikasi terikat ke DMS, bukan ke portal |
 | **Console & Portal: dua aplikasi terpisah** (masing-masing backend & database sendiri) | Tidak direkomendasikan — data lisensi/slot/pengguna harus disinkronkan dua arah; biaya hosting & pemeliharaan dobel |
-| **Console & Portal: satu backend (lisensi, slot, pengguna, undangan) dengan dua area** — Console (beli & kelola lisensi, khusus Super Admin + halaman pembelian publik) dan Portal (login & peluncur sistem) | **Rekomendasi** — satu sumber data, tidak ada sinkronisasi, satu deployment (zero-cost); area Console bisa dipisah jadi aplikasi sendiri nanti bila dibutuhkan. Main_Dashboard saat ini hanya frontend, jadi backend-nya perlu dibangun. Keputusan final lewat ADR di S5 |
+| **Console & Portal: satu backend (lisensi, slot, pengguna, undangan) dengan dua area** — Console (beli & kelola lisensi, khusus Super Admin + halaman pembelian publik) dan Portal (login & peluncur sistem) | **Dipilih (disetujui user 2026-12-09, dengan syarat sistem dibangun benar tanpa celah keamanan)** — satu sumber data, tidak ada sinkronisasi, satu deployment (zero-cost); area Console bisa dipisah jadi aplikasi sendiri nanti bila dibutuhkan. Main_Dashboard saat ini hanya frontend, jadi backend-nya perlu dibangun. Keputusan final lewat ADR di S5 |
 | Pengguna web & role bisa dikelola juga dari dalam sistem | Ditolak — satu pintu: hanya Super Admin di portal |
 | Super Admin tunggal yang bisa dialihkan | Tidak perlu — boleh lebih dari satu Super Admin |
 | Akun/password berbeda per sistem | Ditolak — satu akun untuk semua sistem, beda hanya role & permission |
@@ -188,8 +188,9 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 - ~~OQ-G Pengguna di dalam sistem?~~ → Tidak; tambah pengguna web & ubah role hanya oleh Super Admin di portal. Driver/Helper di master data DMS.
 - ~~OQ-H2 Hapus pengguna?~~ → Ya, nonaktif di semua sistem sekaligus.
 
+- ~~OQ-N2 Console & Portal?~~ → Setuju satu backend dua area, dengan syarat dibangun benar tanpa celah keamanan.
+
 **Masih terbuka**
-- **OQ-N2 Console & Portal:** setuju dengan rekomendasi §8 (satu backend, dua area)?
 - **OQ-D2 Role DMS web:** siapa di antara 4 role yang mengajukan permintaan pengiriman, menyetujui di tingkat departemen, dan memvalidasi di Distribution? *(To be continued — tidak memblokir brief portal; dibawa ke change entry DMS.)*
 
 ## Change Log
@@ -202,3 +203,4 @@ Perusahaan (tenant) ── Lisensi: sistem yang dibeli + jumlah slot + berlaku 1
 | 0.5 | 2026-12-09 | Jawaban user: slot tambahan co-terminus dengan lisensi utama; Driver/Helper tanpa lisensi/slot dan di luar portal; slot terpakai saat undangan dikirim, undangan bisa dibatalkan; EBP Console untuk pembelian, pembeli langsung jadi Super Admin (1 slot); pengguna lama cukup penugasan baru. OQ-I digantikan OQ-N; OQ-K2, J2 baru | product-analyst |
 | 0.6 | 2026-12-09 | Jawaban user: undangan berlaku 3 hari, kedaluwarsa → slot kembali; slot tambahan prorata; uji coba dicatat manual; akun Driver/Helper dibuat Super Admin, login username + password; boleh >1 Super Admin; riwayat pengguna terhapus permanen ada. Rekomendasi Console + Portal satu backend (§8). OQ-F & G diperjelas dengan contoh; OQ-N2, E2, H2 baru | product-analyst |
 | 0.7 | 2026-12-09 | Jawaban user: Super Admin tambahan pakai slot, Super Admin terakhir tak bisa dihapus; sistem bisa ditambah saat lisensi berjalan; satu pintu — pengguna web & role hanya dikelola Super Admin di portal, Driver/Helper di master data DMS; hapus pengguna nonaktif di semua sistem | product-analyst |
+| 0.8 | 2026-12-09 | Jawaban user: setuju Console + Portal satu backend dengan syarat tanpa celah keamanan. Semua open question portal terjawab; status → In review (siap gate S1) | product-analyst |
