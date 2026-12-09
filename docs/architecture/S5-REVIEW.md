@@ -1,0 +1,102 @@
+# Gate S5 Review Record — EBP Architecture, ADRs, API Spec (v0.1)
+
+| Field | Value |
+|---|---|
+| Artifacts | ARCHITECTURE.md v0.1, ADR-0001..0018, API-SPEC.md v0.1 (commit e847aed) |
+| Author | system-architect |
+| Reviewers (independent) | security-engineer, devops-engineer, backend-engineer, frontend-engineer |
+| Date | 2026-12-09 |
+
+## 1. Verdicts
+| Reviewer | Verdict | Blocks freeze of §7 contract until |
+|---|---|---|
+| security-engineer | PASS WITH CHANGES | SEC-5, SEC-11 (wire format) land; SEC-1..4, 6..8 written into ADRs before S6 |
+| devops-engineer | PASS WITH CHANGES | — (owner decisions needed, §3) |
+| backend-engineer | PASS WITH CHANGES | BE-1..4 fixed |
+| frontend-engineer | PASS WITH CHANGES | — |
+
+No FR lacks an endpoint (backend). All UI-UX §3.0.6 assumptions resolved (frontend). RLS with `set_config(...,true)`, DB-backed queue without Redis, and prorata/date vectors confirmed feasible/correct (backend).
+
+## 2. Findings to resolve in v0.2 (author: system-architect)
+### Security (SEC)
+| ID | Sev | Where | Required change |
+|---|---|---|---|
+| SEC-1 | Major | ADR-0003 | Split `ebp_app_system`: `ebp_worker` (non-HTTP only); `ebp_integration` SELECT-only on views filtered by `app.system_id`; provisioning via `SECURITY DEFINER provision_order(order_id)` (EXECUTE to operator role). Integration host as separate FPM pool/user with only its secrets. |
+| SEC-2 | Major | ADR-0012, API O-23 | Operator recovery hardening — **owner decision OD-8 (§3)**: reset link only to registered mailbox, invalidate old password, cooling-off ≥24 h, notify old address + all tenant Super Admins with cancel link, second Operator for Super Admin accounts. |
+| SEC-3 | Major | ARCH §6.4 | State Admin teknis as a trust boundary; command-wrapper-only sudo, no shell/psql, no read of secret files, audited break-glass; `ebp:staff:reset-mfa` needs a second person. |
+| SEC-4 | Major | ADR-0017 | Hard delay keyed on (account, IPv4/32 or IPv6/64, device cookie); account-wide threshold only triggers PoW/email step-up, never rejects; trusted-device cookie and reset-by-email bypass; keep owner alert. |
+| SEC-5 | Major | API §7.2 | Add `EBP-Audience` (systemCode) to signing string; receiver checks it; `data.assignment.systemCode` must match. **Before freeze.** |
+| SEC-6 | Major | ARCH §9 backup | `pg_dump --enable-row-security` under FORCE RLS dumps partial data: use `pg_basebackup`+WAL or locked-down `ebp_backup` BYPASSRLS role; row-count reconciliation in restore test; restore env treated as production. |
+| SEC-7 | Major | ADR-0012 | Constant-cost dummy argon2 verify for unknown emails + timing test. |
+| SEC-8 | Major | ADR-0004/0003 | Exact policy / `SECURITY DEFINER` for `v_tenant_members` and `ResolveTenant` pre-GUC read; test view columns = (memberId, name, email). |
+| SEC-9 | Minor | API §2 | Idempotency key scoped to (principal, tenant, route). |
+| SEC-10 | Minor | API §7.3/7.4 | Separate higher rate bucket for `sessions/check`; ≤5 s timeout; `unknown` for pairs not tied to system; `state` ≥22 chars; `iss` check. |
+| SEC-11 | Minor | API §7.2, ADR-0008 | Emergency JWKS revocation runbook; note ≤1 h cache. (Wire-relevant — before freeze.) |
+| SEC-12 | Minor | ADR-0013 | Heads writable only via `SECURITY DEFINER audit_append()`; seals carry (stream, seq, hash); `payload_digest` HMAC/per-entry salt. |
+| SEC-13 | Minor | ADR-0007/0008 | SSRF guards on `eventsUrl`/`catalogUrl` (https only, no redirects, block private IPs post-DNS, size/time caps); CLI allow-list registration. |
+| SEC-14 | Minor | ADR-0012 | Dedicated TOTP encryption key with key id (not `APP_KEY`); signing & audit keys under distinct OS user. |
+| SEC-15 | Minor | ADR-0011/0017 | Rate limits on IPv6 /64; order emails carry no attacker free text. |
+| SEC-16 | Minor | API P-06 | Label invitation `code` as anti-phishing display (not a secret). |
+| SEC-17 | Minor | API §3.1 | Origin check on `tx` endpoints; rate-limit + audit O-21 lookups. |
+| SEC-18 | Note | ADR-0012 | HIBP range API acceptable (server-side, 5-hex prefix, Add-Padding, local fallback, never log prefix/password) — **owner decision OD-6**; record in APR-0005. |
+
+### Backend (BE)
+| ID | Sev | Where | Required change |
+|---|---|---|---|
+| BE-1 | High | API §7.7, ADR-0007 | `account.sessions_revoked` vs `account.profile_updated` share key+counter with partial state → lost revocation. Separate key/counter per type or full account state per event; state which counter is envelope `version`; define full-resync event set. **Before freeze.** |
+| BE-2 | High | API §7.2 | Canonicalisation: raw vs normalised path/query, query order, percent-encoding, hex case, base64url padding, bind host/systemCode (see SEC-5); golden test vectors in `contracts/`. **Before freeze.** |
+| BE-3 | High | API §4/§7 | Integration error envelope + codes (`CLIENT_AUTH_FAILED`, `CODE_INVALID`, `ACCESS_REVOKED`…) in §4; resolve 404 vs `valid:false` for foreign tenant; `details` is an object. **Before freeze.** |
+| BE-4 | High | ADR-0003 | Cross-tenant/role operations (B-09, A-06, L-06, P-07/P-09, O-22/O-23, C-22/C-19): enumerate `SECURITY DEFINER` functions or role per endpoint; RLS policy for null-tenant outbox rows. |
+| BE-5 | High | ADR-0016 | Lock-order inversion (O-15 orders→tenants vs C-10/C-11 tenants→orders): always tenants then orders; ordering for multi-tenant account ops (ascending tenantId), `accounts`, audit heads. |
+| BE-6 | High | ADR-0016/0014 | Partial unique on `status='pending'` vs time-based expiry: sweep expired rows under tenant lock before insert; re-check actor role after lock; expire pending add-on orders inside renewal confirm transaction (PRD §7.0). |
+| BE-7 | Med | ADR-0007 | Outbox worker: custom poller vs `jobs`; lease/`locked_until`, crash recovery, claim query (SKIP LOCKED + NOT EXISTS older same key) or single worker/per-key advisory lock (also DevOps-7); head-of-line blocking; `Retry-After`; no pooler / session mode for LISTEN/NOTIFY. |
+| BE-8 | Med | ADR-0003/0017 | Rate-limit counters & failed-login audit on an autonomous connection (not rolled back). |
+| BE-9 | Med | ADR-0014 | `clock_timestamp()` after lock; `total_days = ends_on − starts_on + 1`. |
+| BE-10 | Med | API §2 | Idempotency: P-05 public scope, missing-key behaviour, in-flight duplicate, replay before anti-bot (also FE-11), mark C-15/C-16 ✱. |
+| BE-11 | Med | API | Per-field constraint table, 413/415, CSRF exemption for `/integration/*` & public POSTs, O-15 confirm effects per order type. |
+| BE-12 | Med | ARCH §6.2 | deptrac: OP→AS, MB→AS cycle → assignment creation behind port/event; idempotency tables to SharedKernel; Identity→Notifications. |
+| BE-13 | Med | API §7 | Catalog response authenticity; signed ping at onboarding; SSRF (SEC-13); `license-status.systems` scope; `sessions/check` batching/capacity. |
+| BE-14 | Low | ADR-0018 | Per D-xx acceptance tests, owner, sequencing; D-13 blocked on fixtures + dummy system; T-S5-01/02 preconditions for D-03; jti/JWKS caching, clock skew, EBP-outage UX, per-tenant jobs under RLS, `account_disabled` login path; `LAST_SUPER_ADMIN` count vs disabled accounts. |
+
+### Frontend (FE)
+| ID | Sev | Where | Required change |
+|---|---|---|---|
+| FE-1 | High | API §3.1/§5.2.1 | L-01 and every session-creating/upgrading endpoint sets fresh `XSRF-TOKEN`; client re-reads after login/MFA. |
+| FE-2 | High | ADR-0011, P-05 | `issuedAt` inside HMAC-signed challenge; drop client field. |
+| FE-3 | High | ADR-0011 | PoW: cap `maxNumber`; p95 ≤3 s on 6× CPU throttle (verify S9); sync JS/WASM SHA-256 in worker (no `subtle` dependency); fetch on first interaction + auto-refresh; "Memverifikasi…" after 2 s; worker as static `'self'` file (drop `blob:`); avoid NAT penalty for shared office IPs. |
+| FE-4 | Med | API §5.4 | `rowVersion` in `MemberSummary` and `Invitation`. |
+| FE-5 | Med | API §4/L-02/L-03 | Single `denied` step with `reason`; `recoveryCodesRemaining` in L-03. |
+| FE-6 | Med | ADR-0001, ARCH §5 | List/retire `framer-motion`, `lucide-react`; drop zod; compare QR libs by size. |
+| FE-7 | Med | ADR-0009 | Budget = full initial graph per route; named drei imports; 3D budget provisional. |
+| FE-8 | Med | ADR-0009 | CSP `style-src`/`style-src-attr` for R3F/drei; CSP test on Home. |
+| FE-9 | Low | API L-01 | `color`/`icon` in L-01 if S15 shows them; S11 inside `tx` renders at `/masuk/sistem/:kode?tx=`. |
+| FE-10 | Low | API §4 | Client maps `code`→copy; only `UNAUTHENTICATED` ends session; `details.reason` on `ORDER_EXPIRED`. |
+| FE-11 | Low | API P-05 | Idempotency check before consuming PoW solution. |
+| FE-12 | Low | API | Audit `action` filter enum/catalog endpoint; `/public/config` on ops host. |
+
+### DevOps (OPS)
+| ID | Sev | Where | Required change |
+|---|---|---|---|
+| OPS-1 | High | ARCH T-S5-06, §10.2 | Fix maths: NFR-011 window ≈312 h/month → budget ≈1.56 h; RTO 4 h exceeds it. Explicit risk acceptance (**OD-4**); mitigations: restore runbook, compose+bootstrap provisioning, cold-standby/snapshot. |
+| OPS-2 | High | §9, ADR-0013 | Seals off-host (second host/NAS/MinIO object lock); signer in separate container/UID; document protection scope honestly. |
+| OPS-3 | High | §9, R-7 | Key escrow (age private key offline with owner — **OD-5**; APP_KEY/TOTP key, signing keys, DB role passwords) included in monthly restore test. |
+| OPS-4 | High | §9 backup | Retention (7d/4w/12m), globals/roles + RLS config (with SEC-6), backup-age/failed alert, RTO incl. DNS TTL, second location (**OD-2**). |
+| OPS-5 | Med | §10.3 | Monitoring off-host; non-SMTP alert channel (**OD-7**); disk/backup-age/restart alerts; docker log rotation. |
+| OPS-6 | Med | ADR-0010 | SMTP fallback = manual env switch, unverified until staging test; approval-gated relay as last resort (**OD-3**). |
+| OPS-7 | Med | §6.3, ADR-0007/0014 | Restart policies, graceful stop, `queue:restart` on deploy, external heartbeat; single outbox worker or per-key advisory lock (with BE-7). |
+| OPS-8 | Med | §9 CI/CD | Deploy & rollback runbook: expand/contract, pre-migration backup, migration DB role, maintenance mode, backward-compatible rollback, registry (GHCR free) + digest pinning, deploy access holder, manual approval gate. |
+| OPS-9 | Med | §9 | Staging separate compose project + DB (or host); NTP; identical PG major; restore test in staging. |
+| OPS-10 | Low | §9 | TLS automation (Caddy/certbot), cert-expiry alert, wildcard vs 3 certs, HSTS preload caution, internal CA trust if used (**OD-1**). |
+
+## 3. Owner decisions (OD) — asked to the user
+| ID | Decision |
+|---|---|
+| OD-1 | Domain & access: owned domain (or purchase → approval Cost), public vs internal |
+| OD-2 | Server: VPS or on-prem; second host/NAS for backups, seals, monitoring |
+| OD-3 | SMTP: company relay available? sender domain |
+| OD-4 | Accept NFR-011 risk on a single host (best-effort) and any standby budget |
+| OD-5 | Custody of offline key escrow |
+| OD-6 | HIBP range API (free, external, k-anonymity) allowed |
+| OD-7 | Non-SMTP alert channel (self-hosted ntfy, or Telegram) |
+| OD-8 | Operator recovery hardening (changes approved FR-045) |
+| OD-9 | Container registry & who holds deploy access |
