@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 4 — UI/UX Design |
-| Version | 0.3 |
+| Version | 0.4 |
 | Author | ui-ux-designer |
 | Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002; v1.1: FR-015..019, FR-044..049; v1.2: resolusi R-03..R-12, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
 | Status | Draft |
@@ -21,7 +21,7 @@ Konvensi dokumen: kode peran pada rute — **P** publik (tanpa login), **O** Ope
 6. **Aksi destruktif dan sensitif butuh konfirmasi bermakna** — hapus pengguna, cabut Super Admin, tolak/konfirmasi pesanan menampilkan dampak (slot, sistem, sesi) sebelum dijalankan; angkat Super Admin meminta autentikasi ulang (FR-040).
 7. **Pertahankan bahasa visual "universe" yang sudah ada** — gelap/antariksa, kaca (`glass`), aksen sky; tetapi halaman kerja (lisensi, pengguna, audit) memakai kartu datar yang padat dan mudah dipindai, bukan 3D.
 8. **3D adalah peningkatan, bukan satu-satunya jalan** — semua fungsi beranda tersedia lewat daftar sistem yang aksesibel; animasi menghormati *reduced motion* (NFR-016).
-9. **Bahasa Indonesia formal-ramah**, kalimat pendek, tanggal "31 Desember 2027", waktu "10:00 WIB", mata uang "Rp27.398" (NFR-015).
+9. **Bahasa Indonesia formal-ramah**, kalimat pendek, tanggal "31 Desember 2027", waktu "10:00 WIB", mata uang "Rp 27.398" (Rp + spasi tak-terputus, tanpa desimal; token format di 5.6) (NFR-015).
 10. **Mobile ≥360 px sejak awal** — tabel menjadi kartu, dialog menjadi sheet penuh (NFR-017).
 
 ## 2. Information Architecture
@@ -116,7 +116,7 @@ Catatan peran:
 | Peringatan 30 hari | Banner (3.0.1) tampil di semua halaman Portal, semua peran. |
 | Slot penuh | Pesan inline pada Undang/Aktifkan kembali + tautan "Beli slot tambahan" (S18). |
 | Waktu | Semua waktu "WIB" eksplisit; tanggal panjang di teks, ISO di `<time datetime>`. |
-| Sesi idle (FR-049) | 2 menit sebelum batas idle 30 menit (pada menit ke-28 tanpa aktivitas): dialog `role="alertdialog"` "Sesi Anda akan berakhir dalam 2:00" [Tetap masuk] [Keluar]; hitung mundur dibacakan hanya pada 1:00 dan 0:30 (bukan tiap detik); [Tetap masuk] memperpanjang idle (aktivitas) dan fokus kembali ke elemen sebelumnya; tanpa tindakan -> halaman "Sesi berakhir" (S34). Batas mutlak 12 jam: pesan non-modal 5 menit sebelumnya "Sesi berakhir pukul 20:00 WIB karena batas keamanan 12 jam; simpan pekerjaan Anda", tidak dapat diperpanjang (pengecualian SC 2.2.1 yang diterima PRD, NFR-016). |
+| Sesi idle (FR-049; nilai dan timer: 3.0.3) | `idleWarnSec` sebelum `idleExpiresAt` dari server (saat ini 2 menit sebelum batas 30 menit): dialog `role="alertdialog"` "Sesi Anda akan berakhir dalam 2:00" [Tetap masuk] [Keluar]; hitung mundur dibacakan hanya pada 1:00 dan 0:30 (bukan tiap detik); [Tetap masuk] memperpanjang idle (aktivitas) dan fokus kembali ke elemen sebelumnya; tanpa tindakan -> halaman "Sesi berakhir" (S34). Batas mutlak 12 jam: pesan non-modal 5 menit sebelumnya "Sesi berakhir pukul 20:00 WIB karena batas keamanan 12 jam; simpan pekerjaan Anda", tidak dapat diperpanjang (pengecualian SC 2.2.1 yang diterima PRD, NFR-016). |
 
 #### 3.0.1 Banner status lisensi (satu komponen, empat varian)
 ```
@@ -128,9 +128,59 @@ Catatan peran:
              ditolak. [Lihat yang masih bisa dilakukan]   [Ajukan perpanjangan]*
 ```
 - Peringatan: latar amber, ikon segitiga + teks (tidak mengandalkan warna). Hanya baca: latar rose. Tidak dapat ditutup (status penting); tinggi maksimum 2 baris di desktop, 3 di mobile.
-- "(0 hari lagi)" pada hari terakhir; mulai 00:00:00 WIB hari berikutnya otomatis menjadi banner Hanya baca (status dihitung server, bukan polling klien semata: klien memuat ulang status saat fokus/navigasi).
+- "(0 hari lagi)" pada hari terakhir; mulai 00:00:00 WIB hari berikutnya otomatis menjadi banner Hanya baca (status dihitung server; klien memperbarui lewat polling 60 detik, lihat 3.0.4).
+- **Tata letak banner (SC 1.4.10/1.4.12)**: tinggi mengikuti isi (tanpa `height` tetap, tanpa `line-clamp`/`overflow:hidden`), teks membungkus; pada zoom 200% dan spasi teks SC 1.4.12 (line-height 1,5; letter 0,12em; word 0,16em; paragraf 2em) tidak ada teks terpotong dan tombol [Perpanjang] turun ke baris baru. Banner dan bilah atas **lekat (sticky) hanya bila tinggi viewport >= 600 px**; di bawah itu menjadi non-sticky agar tidak menutupi konten/fokus (SC 2.4.11). `scroll-padding-top` = tinggi bilah lekat.
+- Varian tambahan **tanpa Super Admin** (FR-045): banner info untuk semua anggota "Perusahaan Anda sementara tanpa Super Admin — hubungi penjual EBP."; token warna banner di 5.7.
 
 ---
+
+### 3.0.2 Matriks status autentikasi dan route guard
+Guard dijalankan di klien (UX) **dan** server (otoritas). Status ditentukan server dari sesi; klien hanya mengarahkan.
+
+| Status | Definisi | Rute diizinkan | Redirect |
+|---|---|---|---|
+| A. Anonim | Tanpa sesi | `/beli*`, `/masuk`, `/masuk/sistem/:kode`, `/lupa-password`, `/reset-password/:token`, `/aktivasi/*`, `/undangan/:token`, `/email/konfirmasi/:token`, `/operator/masuk` | Rute terproteksi -> `/masuk?kembali=<path>` (Portal) atau `/operator/masuk` (Operator) |
+| B. MFA tertunda | Kredensial valid, TOTP belum diverifikasi | `/masuk/mfa`, `/masuk/mfa/pemulihan`, Keluar | Semua rute lain -> `/masuk/mfa`; berlaku sama untuk alur S15 |
+| C. Sesi terbatas — hanya ganti password | Pasca pemulihan akun/MFA (FR-045) | Layar "Atur password baru", Keluar | Semua rute lain -> layar ganti password; setelah sukses -> status D |
+| D. Hanya daftar MFA | Super Admin/Operator tanpa MFA, atau MFA baru dipulihkan | `/mfa/daftar` (S11), Keluar | Semua rute lain -> `/mfa/daftar`; setelah selesai -> tujuan semula (allow-list di bawah), atau ke S15 bila asalnya login-sistem |
+| E. Tanpa keanggotaan | Login valid, 0 keanggotaan aktif | `/pilih-perusahaan` (pesan kosong), `/profil`, `/sesi`, Keluar | Rute `/t/{id}/...` -> `/pilih-perusahaan` |
+| F. Normal | >=1 tenant dipilih, lisensi aktif | Sesuai peran (sitemap 2.2) | `/` -> satu tenant: `/t/{id}/beranda`; >1 tenant dan belum dipilih: `/pilih-perusahaan`; tenant bukan miliknya -> 404 seragam |
+| G. Tenant hanya baca | F dengan lisensi habis | Semua rute F; aksi tulis ditolak (S32) | Tidak ada redirect; banner Hanya baca |
+| Operator vs Portal | Sesi Operator hanya berlaku di `/operator/*`; sesi Portal hanya di rute Portal | Sesi Operator di rute Portal -> 403; sesi Portal di `/operator/*` -> 403 (tanpa membocorkan struktur) | Anonim di `/operator/*` -> `/operator/masuk` (tanpa parameter kembali ke host lain) |
+
+- **Return-to-path (allow-list)**: parameter `kembali` hanya berisi path relatif internal yang cocok dengan pola rute terdaftar di sitemap 2.2 (bukan `//`, bukan skema/host, tanpa karakter kontrol), dan `tenantId` di dalamnya harus milik akun; selain itu diabaikan -> status F default. Tidak pernah mengarah ke URL sistem lain; tujuan sistem hanya lewat **kode sistem** terdaftar (FR-022). Tidak berlaku di area Operator.
+- **Super Admin tanpa MFA yang login lewat sistem** (menutup §9.4 baris 13): S15 kredensial valid -> status D -> redirect ke **S11 di EBP** (pendaftaran MFA + kode pemulihan) -> selesai -> kembali ke **halaman login EBP sistem tersebut (S15)** dengan konteks kode sistem yang sama; password dan MFA tetap diketik ulang (UF-15), lalu pemilih tenant bila perlu, lalu kembali ke sistem.
+- Guard klien juga membersihkan data tenant dari memori saat berpindah status/tenant.
+
+### 3.0.3 Timer sesi, aktivitas, dan sinkron antar-tab
+- **Satu sumber kebenaran**: server mengirim `idleExpiresAt`, `absoluteExpiresAt` (stempel waktu absolut) dan konfigurasi `idleTimeoutSec` dan `idleWarnSec` (saat ini 1800 dan 120, FR-027/FR-049). UI **tidak** memuat konstanta 28/2 menit; semua nilai (28 menit, 2:00, peringatan 12 jam 5 menit) diturunkan dari data server.
+- Jam klien hanya menghitung mundur dari selisih `serverNow` yang dikirim bersama stempel (koreksi pergeseran jam perangkat); keputusan akhir kedaluwarsa selalu dari respons 401 server.
+- **Yang dihitung aktivitas**: klik/ketuk, penekanan tombol, scroll, dan interaksi scene 3D oleh pengguna pada tab **terlihat**. **Tidak dihitung**: polling lisensi, heartbeat, animasi, tab tersembunyi. Aktivitas dilaporkan ke server paling cepat tiap 60 detik (throttle) dan memperpanjang `idleExpiresAt`; klik [Tetap masuk] = aktivitas.
+- **BroadcastChannel** `ebp-sesi` (satu sesi per peramban): menyiarkan `aktivitas`, `diperpanjang`, `keluar`, `berakhir`, dan `idleExpiresAt` terbaru; dialog IdleDialog hanya tampil di tab yang terlihat dan tertutup di semua tab saat salah satu memperpanjang. **Konteks tenant tidak disiarkan**: tiap tab memegang tenant dari URL-nya (FR-028); Keluar/berakhir berlaku untuk semua tab (sesi satu).
+- Fallback bila BroadcastChannel tidak ada: event `storage` (stempel saja, tanpa data tenant).
+
+### 3.0.4 Polling status lisensi
+Banner 30 hari dan Hanya baca dibaca dari satu endpoint status lisensi per tenant yang mengembalikan `serverNow`, `tanggalHabis`, `status`, `adaPerpanjanganTertunda`.
+- Polling tiap **60 detik** saat tab terlihat; juga saat tab kembali fokus, setiap navigasi rute, setelah ajukan/batalkan perpanjangan, dan **segera saat pindah tenant** (untuk tenant baru; banner tenant lama dibersihkan lebih dulu). Dijeda saat tab tersembunyi; galat -> retry bertahap, banner terakhir tetap tampil.
+- "N hari lagi" dihitung dari tanggal server (WIB), bukan jam perangkat. Perubahan status (mis. habis pukul 00:00:00 WIB atau pulih setelah perpanjangan, FR-010 <=5 menit) tampil paling lambat satu siklus polling berikutnya.
+- Aksi tulis yang ditolak server dengan "Lisensi habis" memicu polling segera.
+
+### 3.0.5 Pola validasi password (S25, S26, S28, dialog ganti password S29)
+- **Sisi klien**: hanya **panjang >= 12** dan **ulangi password sama**. Galat format tampil saat **blur** (di bawah field, `aria-invalid`), tidak saat mengetik.
+- **Pengecekan password bocor** dilakukan **server setelah submit** (NFR-002); hasilnya muncul sebagai ringkasan galat.
+- Saat submit: ringkasan galat `role="alert"` di atas formulir, fokus ke ringkasan, tiap butir menaut ke field (SC 3.3.1/3.3.3). Tombol kirim tidak dinonaktifkan karena validasi (hanya saat memproses).
+- Pesan: "Password minimal 12 karakter." · "Password tidak sama." · (server) "Password ini pernah bocor di internet. Pilih password lain."
+
+### 3.0.6 Asumsi field API (konfirmasi di ADR/kontrak S5)
+Elemen UI berikut bergantung pada field yang belum ada di PRD/kontrak; ditandai **asumsi field API — konfirmasi di ADR/kontrak S5**, atau dihapus bila tidak disetujui:
+| Elemen | Layar | Asumsi |
+|---|---|---|
+| Jumlah antrian per sistem dan label "Gagal 24j" | S24 | Field `antrian` dan `gagalSejak` pada status sinkronisasi |
+| Waktu "kirim ulang 15m" | S22 | Field `percobaanBerikutnya`; bila tidak ada, hanya teks "dicoba ulang otomatis" |
+| Tantangan MFA kedaluwarsa 5 menit | S12 | Durasi dari konfigurasi server, bukan konstanta UI |
+| "Sisa N kode" pemulihan | S13 | Field `sisaKodePemulihan` (jumlah awal 10 ditetapkan PRD §7.6) |
+| Konflik versi "Data berubah. Memuat ulang…" | S07, S22, S23 | Header/field versi (ETag) pada resource; tanpa itu pesan galat umum |
+| Sumber kontak Operator | S13 | Variabel build vs endpoint konfigurasi publik — diputuskan di S5 |
 
 ### S01 Pembelian lisensi — `/beli` (P) — FR-001, FR-002, NFR-015, NFR-022
 ```
@@ -213,9 +263,9 @@ Format nomor `EBP-YYYYMMDD-NNNN` (FR-015). **Instruksi pembayaran hanya lewat em
 | Pesanan   [Cari no./perusahaan] Status [Menunggu pembayaran v]   |
 |           Jenis [Semua v]                                        |
 | No.         Jenis          Perusahaan  Total     Diajukan  Status |
-| ORD-000123  Lisensi baru   PT CDO      Rp ___    01 Jan    Menunggu|
-| ORD-000118  Slot +2        PT SIG      Rp ___    28 Des    Menunggu|
-| ORD-000110  Perpanjangan   PT SIG      Rp ___    20 Des    Kedaluwarsa|
+| ORD-000123  Lisensi baru   PT CDO      Rp ___  01 Jan 2027 Menunggu|
+| ORD-000118  Slot +2        PT SIG      Rp ___  28 Des 2027 Menunggu|
+| ORD-000110  Perpanjangan   PT SIG      Rp ___  20 Des 2027 Kedaluwarsa|
 |                                         [< 1 2 3 >]  25 / hal.  |
 +------------------------------------------------------------------+
 ```
@@ -379,7 +429,7 @@ Tidak bisa mengakses aplikasi? Gunakan kode pemulihan
 |---|---|
 | Loading | "Memeriksa…" |
 | Error | "Kode tidak sesuai atau sudah tidak berlaku." (dicatat di audit); batas laju: "Terlalu banyak percobaan. Coba lagi beberapa saat." |
-| Lainnya | Tantangan kedaluwarsa (diam >5 menit): kembali ke S10 dengan "Sesi masuk berakhir. Silakan masuk lagi." |
+| Lainnya | Tantangan kedaluwarsa (diam > 5 menit; durasi = [A-API] konfigurasi server, bukan konstanta UI): kembali ke S10 dengan "Sesi masuk berakhir. Silakan masuk lagi." |
 
 ### S13 Kode pemulihan dan jalur MFA hilang — `/masuk/mfa/pemulihan` (Akun) — FR-026, FR-045
 ```
@@ -396,8 +446,8 @@ Tidak bisa mengakses aplikasi? Gunakan kode pemulihan
 | {kontak dari konfigurasi; bukan hardcode}  |
 +--------------------------------------------+
 ```
-- Berhasil dengan kode pemulihan: "Kode pemulihan terpakai. Sisa N kode." + saran daftar ulang MFA di Profil. Error: "Kode pemulihan tidak valid atau sudah dipakai."
-- **Jalur MFA hilang (FR-045)**: tidak ada pemulihan mandiri; pemilik menghubungi Operator (kontak tampil di layar ini, bukan alamat email yang dibangun otomatis), Operator memverifikasi identitas di luar aplikasi dan memakai S07 Tab B. Kontak Operator dibaca dari konfigurasi dan SOP verifikasi identitas didefinisikan di S7 (PRD v1.2); layar tidak memodelkan verifikasi. Setelah pulih: login -> **sesi terbatas** yang hanya mengizinkan ganti password ("Atur password baru", pola S28 tanpa token; navigasi lain dikunci, hanya Keluar) -> **daftar ulang MFA** (S11, kode pemulihan baru) -> Beranda. Pesan di layar pemulihan: "Akun Anda telah dipulihkan. Atur password baru dan daftarkan ulang verifikasi dua langkah."
+- Berhasil dengan kode pemulihan: "Kode pemulihan terpakai. Sisa N dari 10 kode." (N = field `sisaKodePemulihan`, [A-API]; jumlah 10 ditetapkan PRD §7.6) + saran daftar ulang MFA di Profil. Error: "Kode pemulihan tidak valid atau sudah dipakai."
+- **Jalur MFA hilang (FR-045)**: tidak ada pemulihan mandiri; pemilik menghubungi Operator (kontak tampil di layar ini, bukan alamat email yang dibangun otomatis), Operator memverifikasi identitas di luar aplikasi dan memakai S07 Tab B. Kontak Operator dibaca dari konfigurasi (sumber: variabel build vs endpoint konfigurasi publik — diputuskan di S5) dan SOP verifikasi identitas didefinisikan di S7 (PRD v1.2); layar tidak memodelkan verifikasi. Setelah pulih: login -> **sesi terbatas** yang hanya mengizinkan ganti password ("Atur password baru", pola S28 tanpa token; navigasi lain dikunci, hanya Keluar) -> **daftar ulang MFA** (S11, kode pemulihan baru) -> Beranda. Pesan di layar pemulihan: "Akun Anda telah dipulihkan. Atur password baru dan daftarkan ulang verifikasi dua langkah."
 - Akun Operator yang kehilangan MFA: Admin teknis (di luar aplikasi); layar yang sama menampilkan "Hubungi Admin teknis EBP" pada varian `/operator/masuk`.
 - Bila Super Admin terakhir kehilangan MFA, tenant sementara tanpa Super Admin aktif sampai dipulihkan (FR-045); pengguna biasa melihat banner Beranda biasa, tanpa tindakan baru.
 
@@ -487,7 +537,20 @@ Aturan konten:
 - **Pusat scene (FR-049)**: node pusat adalah **inti EBP** netral (label nama perusahaan terpilih), non-interaktif dan bukan sistem. `ERP_NODE` yang sekarang menjadi pusat interaktif dipindah menjadi node orbit biasa (jika berlisensi/ditugaskan) dengan metadata orbit sendiri di data sistem; kosong-orbit tetap menampilkan inti. Implikasi frontend: `ERP_NODE` dihapus dari `systems.ts`; semua sistem dari API.
 - **Panel detail**: judul, kategori, deskripsi (Bahasa Indonesia), status, tombol "Buka sistem". Teks `mockup only` / `Demo only — no real system is linked yet` dihapus. Tombol mengarah ke `/masuk/sistem/{kode}` (FR-022). Di bawah tombol: "Anda akan masuk lagi di sistem ini dengan akun EBP yang sama." (non-goal SSO, menjelaskan login ulang).
 - **Status per sistem**: "Siap dibuka" (hijau + titik), "Hanya baca" (lisensi habis; tombol tetap aktif karena data masih dapat dilihat), "Role perlu ditinjau" (FR-050; tombol dinonaktifkan dengan alasan "Hubungi Super Admin untuk mengganti role Anda"), "Sinkronisasi tertunda" (hanya S; informasi, tidak menghalangi).
-- Daftar Sistem selalu ada di DOM (visual tersembunyi di tampilan Universe) dan sinkron dengan pilihan di scene.
+- **Daftar Sistem selalu terlihat di mode Universe** (blocker v0.3 diperbaiki): sebagai **rail samping kiri** (lebar 280 px, >= lg) atau **drawer yang dapat dilipat** (< lg; tombol "Daftar sistem" terlihat dengan `aria-expanded`/`aria-controls`, default tertutup di mobile). Rail/drawer adalah jalur keyboard utama; tidak pernah `visually-hidden` di Universe.
+```
+Mode Universe (>= lg)
++----------------+---------------------------------+----------------+
+| Sistem Anda (3)|       scene 3D (inti EBP)       | Panel detail   |
+| [> DMS      ]  |   orbit: DMS  ERP  Asset        | (muncul bila   |
+|  | ERP      ]  |                                 |  ada pilihan)  |
+|  | Asset    ]  |  [Reset] [+][-] [|| Jeda]       |                |
++----------------+---------------------------------+----------------+
+```
+  - Tiap item: tombol dengan cincin fokus 2 px `accent-strong` + offset 2 px (terlihat di atas latar kaca), status (ikon+teks), tinggi >= 44 px. Navigasi roving: Atas/Bawah memindah fokus (Home/End), fokus ke item **menyorot** node (pratinjau, tanpa kamera); Enter/Spasi/klik = **memilih**.
+  - **Memilih tidak mencuri fokus**: fokus tetap pada item di daftar; panel detail muncul sebagai `aside` (berlabel, diumumkan lewat `aria-live="polite"`), bukan menerima fokus otomatis. Pengguna menuju panel dengan Tab (urutan DOM: rail lalu panel); Esc dari mana pun menutup panel dan fokus tetap/kembali ke item daftar yang terpilih.
+  - **Aturan pilihan 3D (FR-049)**: memilih hanya **memfokuskan kamera dan menyorot node** (`selectedId`). Pusat scene **tidak pernah berubah**: kode saat ini memanggil `setCenterId(id)` pada pilihan — pemanggilan itu **dihapus**; inti EBP konstan di pusat.
+  - **Anggaran performa scene** (nilai usulan; verifikasi di S9): target **60 fps** (minimum 30 fps) pada laptop kelas menengah; `dpr` desktop `[1, 1.5]` (kode: `[1, 2]`), mobile `[1, 1.25]`; **Stars <= 800** desktop / 300 mobile (kode: 2000); **Sparkles <= 40** desktop / 0–20 mobile (kode: 80); tanpa bayangan dan tanpa post-processing; chunk three.js/R3F lazy <= 300 KB gzip (usulan).
 - Teks UI existing (My Profile, Change Password, Logout, Administrator) diganti Bahasa Indonesia (Profil Saya, Ganti Password, Keluar) dan peran nyata ("Super Admin"/"Pengguna").
 - Aksi "Perpanjang" hanya S; W melihat teks "Hubungi Super Admin perusahaan Anda."
 
@@ -499,7 +562,7 @@ Aturan konten:
 | Read-only | Banner Hanya baca (3.0.1) di bawah bilah atas; node tetap dapat dibuka; chip "Hanya baca" di panel & daftar. |
 | 30 hari | Banner peringatan (3.0.1) untuk semua peran; "Perpanjang" hanya S. |
 | Slot penuh | Tidak ada di Beranda; S melihat ringkasan slot kecil pada bilah bawah ("Slot 7/7 — penuh") sebagai tautan ke Lisensi. |
-| Interaksi | Hover/fokus node -> label; klik/Enter -> panel; Esc menutup panel dan mengembalikan fokus ke pemicu. |
+| Interaksi | Hover node / fokus item daftar -> sorot + label; klik node atau Enter/Spasi pada item -> pilih (kamera fokus, panel detail) tanpa memindahkan fokus dari daftar; Esc menutup panel, fokus tetap di item daftar. Pusat tidak pernah berganti. |
 
 ### S17 Lisensi — `/t/{id}/lisensi` (S) — FR-011, FR-012, FR-007, FR-009, FR-016, FR-047
 ```
@@ -517,9 +580,9 @@ Aturan konten:
 +------------------+------------------+----------------------------+
 | Riwayat pesanan                       [Cari]  25 / halaman        |
 | No.            Jenis        Total   Diajukan  Status       Aksi   |
-| EBP-20270101-0001 Lisensi baru Rp __ 01 Jan  Dikonfirmasi   -     |
-| EBP-20270702-0007 Slot +2      Rp __ 02 Jul  Dikonfirmasi   -     |
-| EBP-20271210-0012 Perpanjangan Rp __ 10 Des  Menunggu pembayaran [Batalkan pesanan] |
+| EBP-20270101-0001 Lisensi baru Rp __ 01 Jan 2027 Dikonfirmasi  -  |
+| EBP-20270702-0007 Slot +2      Rp __ 02 Jul 2027 Dikonfirmasi  -  |
+| EBP-20271210-0012 Perpanjangan Rp __ 10 Des 2027 Menunggu pembayaran [Batalkan pesanan] |
 |                                              [< 1 2 >]           |
 +------------------------------------------------------------------+
 Dialog Batalkan pesanan (FR-016; hanya slot/sistem/perpanjangan Menunggu pembayaran):
@@ -552,6 +615,7 @@ Tambah slot
 | Harga slot Rp ____/tahun x 2 x (100 hari / 365 hari)             |
 | Sisa masa: 23 Sep 2027 s.d. 31 Des 2027 = 100 hari (inklusif)    |
 | Total prorata ................................ Rp 82.192        |
+| (format: "Rp" + spasi tak-terputus, tanpa desimal; 5.6)          |
 | (dibulatkan ke atas satu kali pada total; harga dikunci hari ini)|
 | Slot berakhir bersamaan dengan lisensi utama (31 Des 2027).      |
 | Slot bertambah setelah Operator mengonfirmasi pembayaran.        |
@@ -603,7 +667,7 @@ Menu aksi [...] : Lihat/ubah penugasan | Angkat Super Admin / Cabut Super Admin
 | Read-only | Daftar dapat dibaca. [Undang pengguna] dan menu aksi tulis `aria-disabled` + banner alasan (S32); "Lihat penugasan" tetap tersedia (mode baca). |
 | 30 hari | Banner lisensi di atas. |
 | Slot penuh | Indikator "Slot 7/7 — penuh" rose; tombol Undang tetap dapat dibuka (S20 menjelaskan). |
-| Paginasi | 25 baris/halaman sisi server + cari nama/email (FR-047); kontrol: "Menampilkan 26–50 dari 120", Sebelumnya/Berikutnya, nomor halaman (`nav aria-label="Paginasi"`, halaman aktif `aria-current`); perubahan halaman diumumkan `role=status`; tidak ada tombol ekspor di M1. Tabel -> kartu <768 px. |
+| Paginasi | 25 baris/halaman sisi server + cari nama/email (FR-047); kontrol: "Menampilkan 26–50 dari 120", Sebelumnya/Berikutnya, nomor halaman (`nav aria-label="Paginasi"`, halaman aktif `aria-current`); perubahan halaman diumumkan `role=status`; tidak ada tombol ekspor di M1. **Deep-link** tab dan filter lewat query parameter: `?tab=aktif|undangan|dihapus&q=<cari>&page=<n>` (nilai tidak valid -> `aktif`, halaman 1); tab = `role=tablist` yang mengubah URL (`history.replaceState`) sehingga tautan dapat dibagikan dan tombol Kembali bekerja. Tabel -> kartu <768 px. |
 
 ### S20 Undang pengguna — dialog/halaman — `/t/{id}/pengguna/undang` (S) — FR-030, FR-031, FR-032, FR-061, FR-010
 ```
@@ -632,7 +696,7 @@ Menu aksi [...] : Lihat/ubah penugasan | Angkat Super Admin / Cabut Super Admin
 ### S21 Undangan tertunda — tab pada `/t/{id}/pengguna` (S) — FR-034, FR-035, FR-018, FR-043, FR-010
 ```
 Email          Sistem & role         Dikirim          Berakhir        Aksi
-b@cdo.co.id    DMS: Admin            01 Mar 10:00     04 Mar 10:00    [Kirim ulang] [Batalkan]
+b@cdo.co.id    DMS: Admin            01 Mar 2027, 10:00 WIB   04 Mar 2027, 10:00 WIB   [Kirim ulang] [Batalkan]
 (i) Berakhir dalam 2 hari 3 jam                       
 ```
 - **Kirim ulang** (FR-018): token & kode baru, token lama batal, 72 jam dihitung ulang, slot tetap 1 (undangan yang sama). Pada aktivasi ulang, penugasan yang dipilih saat pengiriman ditampilkan di baris dan dibuat saat diterima. **Batalkan**: dialog "Batalkan undangan untuk b@cdo.co.id? Slot kembali tersedia dan tautan tidak berlaku lagi." Undangan kedaluwarsa muncul sebagai "Kedaluwarsa" dengan [Undang ulang] (undangan baru) dan tidak dapat dibatalkan (FR-034).
@@ -656,7 +720,7 @@ b@cdo.co.id    DMS: Admin            01 Mar 10:00     04 Mar 10:00    [Kirim ula
 | PENUGASAN                                              [+ Tambah]|
 | Sistem   Role                    Sinkronisasi           Aksi     |
 | DMS      [ Admin          v ]    o Tersinkron           [Cabut]  |
-| ERP      [ Manager        v ]    (!) Tertunda (kirim ulang 15m)  [Cabut]|
+| ERP      [ Manager        v ]    (!) Tertunda (dicoba ulang otomatis; waktu coba berikut = [A-API])  [Cabut]|
 | Asset    [ ! Role perlu ditinjau v ]  -> pilih role baru  [Cabut]|
 |                                                                  |
 | Super Admin portal: otomatis role "Super Admin" di semua sistem  |
@@ -726,9 +790,10 @@ Cabut Super Admin  (butuh autentikasi ulang; FR-019)
 ### S24 Status sinkronisasi per sistem — `/t/{id}/sinkronisasi` (S) — FR-052, FR-050, FR-051
 ```
 Sistem   Status         Terakhir berhasil    Antrian   Keterangan
-DMS      o Tersinkron   09 Des 10:02 WIB     0         -
-ERP      (!) Tertunda   09 Des 09:30 WIB     3         Dicoba ulang otomatis
-Asset    (x) Gagal 24j  08 Des 10:00 WIB     12 (antrian gagal)  Hubungi Admin teknis EBP
+DMS      o Tersinkron   09 Des 2027, 10:02 WIB   0         -
+ERP      (!) Tertunda   09 Des 2027, 09:30 WIB   3 [A-API]  Dicoba ulang otomatis
+Asset    (x) Gagal      08 Des 2027, 10:00 WIB   12 [A-API] (antrian gagal)  Hubungi Admin teknis EBP
+([A-API] = jumlah antrian dan label "Gagal 24j" adalah asumsi field API; konfirmasi di ADR/kontrak S5, lihat 3.0.6)
 (Tidak ada tombol sinkron penuh untuk Super Admin: dijalankan Admin teknis EBP, FR-046.)
 Penugasan perlu ditinjau (1): Rina A. - DMS: Supervisor (dihapus dari katalog)  [Tinjau]
 ```
@@ -767,6 +832,7 @@ Akun baru:                                  Akun sudah ada:
 - Tidak menampilkan informasi tenant lain. Nama tenant pengundang serta sistem/role yang ditugaskan hanya ditampilkan di langkah 2, setelah token diverifikasi (FR-048).
 - Sukses: ke Beranda tenant pengundang, toast "Selamat datang di {Perusahaan}." Bila Super Admin dan belum MFA -> S11.
 - Saat tenant hanya baca setelah pengiriman undangan: tetap berhasil; Beranda tampil banner hanya baca (FR-010).
+- Validasi password memakai pola tunggal **3.0.5** (klien: panjang dan kecocokan, galat saat blur, ringkasan saat submit; cek password bocor di server setelah submit). Nama wajib diisi (blur).
 
 | Status | Perilaku |
 |---|---|
@@ -825,7 +891,7 @@ Minimal 12 karakter; tidak boleh password yang pernah bocor.
 Berhasil: "Password diperbarui. Semua sesi Anda di Portal dan sistem telah diakhiri. Silakan masuk lagi." [Masuk]
 ```
 - Tautan salah/kedaluwarsa (tepat 60 menit sudah tidak berlaku)/terpakai/dibatalkan: pesan seragam "Tautan tidak valid atau sudah tidak berlaku. Minta tautan reset yang baru." + [Minta tautan baru].
-- Meter kekuatan bukan penentu; hanya aturan NFR-002. Galat: "Password minimal 12 karakter." / "Password ini pernah bocor di internet. Pilih password lain." / "Password tidak sama."
+- Validasi memakai pola yang **sama dengan S25** (3.0.5): klien hanya panjang >= 12 dan kecocokan (saat blur); cek bocor di server setelah submit lewat ringkasan galat. Meter kekuatan bukan penentu; hanya aturan NFR-002. Galat: "Password minimal 12 karakter." / "Password ini pernah bocor di internet. Pilih password lain." / "Password tidak sama."
 
 ### S29 Profil — `/profil` (Akun, O juga) — FR-025, FR-044, FR-048, FR-010, FR-026
 ```
@@ -850,9 +916,9 @@ Ubah email (dialog): Email baru * | Password * | Kode MFA (bila aktif)
 ```
 Aktivitas akun saya   (Hanya Anda yang dapat melihat ini)
 Waktu (WIB)        Peristiwa                 IP          Perangkat
-09 Des 10:02       Login berhasil            10.x.x.x    Chrome - Windows
-08 Des 22:15       Login gagal               10.x.x.x    Firefox - Linux
-05 Des 09:00       Password diganti          10.x.x.x    Chrome - Windows
+09 Des 2027, 10:02 WIB   Login berhasil     10.x.x.x    Chrome - Windows
+08 Des 2027, 22:15 WIB   Login gagal        10.x.x.x    Firefox - Linux
+05 Des 2027, 09:00 WIB   Password diganti   10.x.x.x    Chrome - Windows
                                          [< 1 2 >] 25 / halaman
 ```
   Jenis peristiwa: login, ganti password/email, MFA, sesi (tanpa password/token). **Login gagal ditampilkan kepada pemilik dengan waktu dan IP** (PRD v1.2); baris login gagal diberi ikon+teks dan tautan "Bukan Anda? Ganti password". Hanya entri **tingkat-akun**; entri tenant ada di S31 untuk Super Admin. Loading: skeleton; Empty: "Belum ada aktivitas."; Error: gagal muat + coba lagi; Read-only: tetap tampil; tanpa ekspor.
@@ -871,7 +937,7 @@ Waktu (WIB)        Peristiwa                 IP          Perangkat
 | Sesi saya                         [ Akhiri semua sesi lain ]     |
 | Perangkat/peramban     Lokasi (IP)   Terakhir aktif    Aksi      |
 | Chrome - Windows (ini) 10.x.x.x      Sekarang          -         |
-| Edge - Android         10.x.x.x      09 Des 08:10 WIB  [Akhiri]  |
+| Edge - Android         10.x.x.x      09 Des 2027, 08:10 WIB [Akhiri] |
 | Tautan: "Lihat aktivitas akun saya" -> /profil#aktivitas (FR-044)|
 +------------------------------------------------------------------+
 ```
@@ -890,7 +956,7 @@ Waktu (WIB)        Peristiwa                 IP          Perangkat
 | Log audit PT CDO  (hanya baca, tidak dapat diubah)               |
 | Tanggal [01 Des - 09 Des v]  Aksi [Semua v]  Pelaku [____]  [Cari]|
 | Waktu (WIB)       Pelaku    Aksi              Objek    Perubahan |
-| 09 Des 10:02:11   Sari W.   Ubah role         Budi S.  Admin -> Manager |
+| 09 Des 2027, 10:02:11 WIB  Sari W.  Ubah role  Budi S.  Admin -> Manager |
 |   IP 10.x.x.x | User agent: Chrome 120 ...                [rinci v]|
 |                                          [< 1 2 3 >]             |
 +------------------------------------------------------------------+
@@ -927,7 +993,7 @@ Tenant hanya baca mulai 00:00:00 WIB hari setelah tanggal habis, tanpa masa teng
 | Ajukan slot/sistem tambahan | Nonaktif | "Lisensi habis — slot dan sistem tambahan tidak dapat diajukan. Perpanjang lisensi dulu." |
 
 Cara kontrol nonaktif dirancang:
-1. Memakai `aria-disabled="true"` (bukan atribut `disabled`) sehingga tetap dapat difokus dan dibaca pembaca layar; klik/Enter tidak menjalankan aksi tetapi memindahkan fokus ke teks penjelasan atau membuka popover alasan.
+1. Memakai `aria-disabled="true"` (bukan atribut `disabled`) sehingga tetap dapat difokus dan dibaca pembaca layar; klik/Enter tidak menjalankan aksi dan **memindahkan fokus ke teks alasan** (satu perilaku tunggal; elemen alasan memiliki `id`, `tabindex="-1"`, dan dirujuk lewat `aria-describedby`; **tidak ada popover**). Fokus dapat kembali ke tombol dengan Shift+Tab.
 2. Teks alasan **terlihat permanen** (bukan tooltip saja — layar sentuh dan keyboard) pada baris judul halaman atau di bawah tombol; tooltip hanya tambahan.
 3. Gaya: opasitas dikurangi, ikon gembok kecil; kontras teks alasan memenuhi AA (slate-300).
 4. Aksi yang ditolak server tetap ditangani: "Lisensi habis — aksi ini tidak dapat dilakukan." (bila status klien tertinggal).
@@ -1084,6 +1150,21 @@ Catatan kontras:
 | Skeleton, EmptyState, ErrorCard | — | `aria-busy`, tombol coba lagi |
 | Tooltip | hanya pelengkap | tampil saat hover & fokus, dapat ditutup (Esc), tidak memuat info satu-satunya (SC 1.4.13) |
 | Kode pemulihan | blok monospace | salin, unduh, cetak, tersalin (status) |
+| DataTable / CardList | tabel >= md, kartu < md; sort `aria-sort`; aksi baris = menu | loading skeleton, kosong, galat, baris terpilih, baris "perlu perhatian" |
+| Pagination | `nav aria-label="Paginasi"`, "Menampilkan 26–50 dari 120", Sebelumnya/Berikutnya + nomor | halaman pertama/terakhir (tombol `aria-disabled`), loading, galat; halaman aktif `aria-current="page"` |
+| Popover / Menu | menu aksi baris, menu akun, pemilih tenant | tertutup, terbuka, item fokus, item `aria-disabled` + alasan, Esc/klik luar menutup |
+| Drawer | daftar sistem (S16 < lg), navigasi mobile | tertutup, terbuka, fokus dikelola (non-modal untuk daftar sistem; modal untuk navigasi), Esc menutup |
+| ToastRegion | satu wilayah `role="status"` (+ `alert` untuk galat) | antrian maks 3, dijeda saat hover/fokus, >= 8 detik |
+| Tenant combobox | pemilih tenant bila > 10 tenant (cari) | `role=combobox` + listbox, hasil kosong, loading, pembeda nama·kota·ID |
+| Date-range picker | filter audit (S31), aktivitas | field tanggal teks (format `DD/MM/YYYY`) + kalender opsional; galat rentang terbalik; keyboard penuh; zona WIB |
+| Accordion | baris rinci audit | tertutup/terbuka (`aria-expanded`), fokus |
+| Wizard / Stepper | MFA 3 langkah (S11), undangan 2 langkah (S25), login-sistem (S15) | langkah aktif/selesai/terkunci, `aria-current="step"`, kembali tanpa kehilangan isian |
+| ReauthDialog | angkat/cabut Super Admin, ubah email, nonaktifkan akun | idle, memproses, password/MFA salah, batas laju |
+| QR | kode QR MFA | **dependensi baru untuk S5** (pustaka QR sisi klien, lazy, tanpa layanan luar); gagal -> kunci manual tetap tampil |
+| Stylesheet cetak kode pemulihan | `@media print` S11 | hanya blok kode + judul, tanpa navigasi/banner, hitam di atas putih, font monospace >= 12 pt |
+| Utilitas salin/unduh | salin (Clipboard API + fallback `execCommand`/seleksi), unduh `.txt` (Blob lokal) | tersalin (`role=status`), gagal salin (tampil teks terpilih), tanpa jaringan |
+| IdleDialog | `alertdialog` peringatan sesi (3.0.3) | hitung mundur, diperpanjang, berakhir; tertutup di semua tab saat diperpanjang |
+| Navigasi mobile Operator | drawer untuk sidebar Operator < md | tertutup/terbuka, item aktif `aria-current`, pita "Area Operator" tetap terlihat |
 
 ### 5.5 Penyesuaian terhadap UI portal yang ada
 | Yang ada | Perubahan di desain |
@@ -1092,6 +1173,51 @@ Catatan kontras:
 | `SystemDetailPanel` "Open System" + "mockup only" | Tombol mengarah ke S15; label status Indonesia; hapus teks demo; tombol tutup berlabel "Tutup panel"; fokus dikelola |
 | Teks 10–11 px, slate-500 | Minimal 12 px, `text-muted` |
 | `SYSTEMS` statis | Diisi dari API (FR-021); deskripsi & kategori Bahasa Indonesia (sumber data = registrasi sistem FR-054) |
+
+### 5.6 Token format lokal (satu modul formatter; tanpa format ad-hoc di komponen)
+| Jenis | Aturan | Contoh benar | Implementasi |
+|---|---|---|---|
+| Mata uang | `Rp` + spasi tak-terputus (U+00A0), titik ribuan, **tanpa desimal** | `Rp 27.398` | `Intl.NumberFormat('id-ID', {style:'currency', currency:'IDR', minimumFractionDigits:0, maximumFractionDigits:0})`; uji unit memastikan U+00A0 |
+| Tanggal (tabel) | `DD Mon YYYY`, **tahun selalu tampil** | `09 Des 2027` | `Intl.DateTimeFormat('id-ID', {timeZone:'Asia/Jakarta', day:'2-digit', month:'short', year:'numeric'})` |
+| Tanggal (prosa/banner) | hari bulan-penuh tahun | `31 Desember 2027` | `month:'long'` |
+| Waktu | `HH:mm WIB`, **titik dua** (id-ID menghasilkan "10.00" — tidak dipakai) | `10:00 WIB` | `formatToParts` (`hourCycle:'h23'`), gabung `hour:minute` + ` WIB` |
+| Tanggal-waktu | tanggal + koma + waktu | `09 Des 2027, 10:02 WIB`; audit dengan detik `10:02:11 WIB` | gabungan di atas |
+| Zona | selalu `Asia/Jakarta`, tidak pernah zona perangkat/server | — | uji batas 16:59 UTC / 00:00 WIB (NFR-014) |
+| "N hari lagi" | selisih tanggal kalender WIB dari tanggal server | `30 hari lagi` | 3.0.4 |
+| Angka/hitungan | titik ribuan, tanpa desimal | `1.250` | `Intl.NumberFormat('id-ID')` |
+Contoh di wireframe yang menulis `Rp ___`/tanpa tahun hanyalah placeholder ASCII; implementasi mengikuti tabel ini.
+
+### 5.7 Pemetaan Tailwind (rekonsiliasi dengan `tailwind.config.js` dan `index.css`)
+Config saat ini: `sig.bg #04070F`, `sig.panel rgba(10,18,34,.55)`, `sig.line rgba(94,148,255,.14)`; `index.css` `.glass` memakai nilai berbeda (`rgba(9,16,32,.55)`, `rgba(96,165,250,.14)`). **Keputusan: config adalah sumber kebenaran**; `.glass` diubah memakai `theme('colors.sig.panel')` dan `sig.line` (selisih sangat kecil, kontras pada 5.1 tetap berlaku karena estimasi panel #0B1224 lebih konservatif daripada panel efektif ~#070D1A).
+| Token desain | Kelas/konfigurasi Tailwind | Nilai |
+|---|---|---|
+| bg-base | `sig.bg` (ada) | #04070F |
+| surface-glass | `sig.panel` (ada) | rgba(10,18,34,.55) + blur 18 px |
+| border-glass | `sig.line` (ada) | rgba(94,148,255,.14) (dekoratif) |
+| text-primary / secondary / muted | `sig.text.DEFAULT` / `.secondary` / `.muted` | #F1F5F9 / #CBD5E1 / #94A3B8 |
+| accent / accent-strong | `sig.accent.DEFAULT` / `.strong` | #38BDF8 / #7DD3FC |
+| on-accent | `sig.accent.on` | #04121F |
+| success / warning | `sig.success`, `sig.warning` | #34D399 / #FCD34D |
+| **danger-text** | `sig.danger.text` | #FDA4AF (hanya untuk teks/ikon di atas gelap) |
+| **danger-solid** | `sig.danger.solid` | #BE123C dengan teks #FFFFFF (tombol/lencana pekat) |
+| operator | `sig.operator` | #A78BFA |
+| input-border | `sig.input` | #64748B (>= 3:1; **bukan** untuk teks) |
+| banner-info | `bg: sig.banner.info.bg`, `text: sig.banner.info.text` | rgba(56,189,248,.12) / #BAE6FD |
+| banner-warning | `sig.banner.warning.*` | rgba(252,211,77,.12) / #FDE68A |
+| banner-readonly | `sig.banner.readonly.*` | rgba(244,63,94,.12) / #FECDD3 |
+| banner-success | `sig.banner.success.*` | rgba(52,211,153,.12) / #A7F3D0 |
+| banner-error | `sig.banner.error.*` | rgba(244,63,94,.16) / #FECDD3 |
+`fontSize` (menimpa default; tidak ada ukuran di bawah 12 px):
+```
+xs:   ['0.75rem',  { lineHeight: '1rem' }]      // 12px minimum (caption)
+sm:   ['0.875rem', { lineHeight: '1.25rem' }]   // 14px body
+base: ['1rem',     { lineHeight: '1.5rem' }]    // 16px input mobile
+lg:   ['1.125rem', { lineHeight: '1.75rem' }]
+xl:   ['1.25rem',  { lineHeight: '1.75rem' }]   // h2
+'2xl':['1.5rem',   { lineHeight: '2rem' }]      // h1
+'3xl':['1.75rem',  { lineHeight: '2.25rem' }]   // display
+```
+**Larangan lewat lint** (ESLint `no-restricted-syntax` atau `eslint-plugin-tailwindcss`): nilai arbitrer `text-[<12px]` dan `text-[10px]`/`text-[11px]` (pola regex `text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]`) serta `text-slate-500` untuk teks (kontras ~4,2) gagal CI; kelas ukuran hanya dari map di atas.
 
 ---
 
@@ -1110,12 +1236,13 @@ Aturan per elemen:
 - **Tabel** (Pesanan, Pengguna, Audit, Sesi): di <768 px tiap baris menjadi kartu (judul = kolom utama, pasangan label:nilai); aksi baris = menu "Aksi" 44 px.
 - **Dialog**: <640 px menjadi layar penuh dengan tombol aksi lekat di bawah; keyboard virtual tidak menutupi field fokus.
 - **Bilah atas**: <768 px ringkas — logo, pemilih tenant (ikon + nama dipotong dengan elipsis dan `title` penuh), tombol menu; navigasi peran di drawer.
-- **Beranda 3D di mobile**: kanvas dengan DPR dibatasi (<=1,5), partikel dikurangi; gestur seret/cubit memiliki padanan (SC 2.5.1) lewat Daftar; tidak menggunakan sensor gerak. Perangkat dengan `prefers-reduced-motion` atau tanpa WebGL otomatis ke Daftar.
+- **Beranda 3D di mobile**: kanvas dengan DPR dibatasi (<=1,5), partikel dikurangi; gestur seret/cubit memiliki padanan (SC 2.5.1) lewat Daftar; tidak menggunakan sensor gerak. Tampilan awal mengikuti presedensi di 7.1 (reduced-motion, lalu tanpa WebGL, lalu preferensi tersimpan, lalu breakpoint); `PerformanceMonitor`/`webglcontextlost` dan anggaran performa di S16.
 - **Teks**: mendukung perbesaran 200% dan spasi teks SC 1.4.12 tanpa terpotong; tidak memakai tinggi tetap pada kartu berisi teks.
 - **Input**: `inputmode` sesuai (email, numeric, tel); `autocomplete` benar; label tidak hanya placeholder.
 - **Orientasi**: tidak mengunci portrait/landscape (SC 1.3.4).
 - **Chip & banner**: membungkus baris; tidak memotong tanggal habis.
 - **Pengujian**: 360x640, 390x844, 768x1024, 1280x800, 1920x1080; Chrome/Edge/Firefox 2 versi terakhir (NFR-017).
+- **Batasan build** (bentuk SPA tunggal vs build terpisah diputuskan di ADR S5; desain hanya menetapkan batasan): (a) three.js/R3F/drei dimuat **hanya** pada rute Beranda lewat impor dinamis setelah probe WebGL lulus; tidak ada di rute lain; (b) **anggaran bundel awal** (JS gzip, usulan; verifikasi di S9) <= 150 KB untuk rute Console publik, Auth, dan Operator, <= 250 KB untuk rute Portal non-Beranda; (c) font self-host `font-display: swap`, subset Latin; (d) pustaka QR (S11) dimuat lazy hanya di S11 dan dicatat sebagai **dependensi baru untuk S5**.
 
 ---
 
@@ -1125,15 +1252,19 @@ Ini review tingkat **desain**. Verifikasi pada UI jadi (manual keyboard + pembac
 ### 7.1 Scene 3D — persyaratan khusus
 | Kebutuhan | Rancangan |
 |---|---|
-| Alternatif non-3D | **Daftar Sistem** berfungsi penuh (buka sistem, status, deskripsi). Toggle "Universe | Daftar" (`role=tablist`/tombol toggle, `aria-pressed`) selalu terlihat; daftar tetap ada di DOM saat Universe tampil. Preferensi disimpan di `localStorage` (non-sensitif). |
-| Keyboard | Kanvas **tidak** menjadi tab-stop; kanvas diberi `role="img"` + `aria-label="Visualisasi 3D sistem Anda. Gunakan Daftar Sistem untuk membuka sistem."`. Semua interaksi lewat Daftar: Tab/Shift+Tab antar item; Enter/Spasi memilih (membuka panel detail & menyorot node di scene); Esc menutup panel; fokus kembali ke item. Opsional: panah kiri/kanan menggeser kamera/orbit (bantuan visual), tanpa menggantikan Daftar. |
+| Alternatif non-3D | **Daftar Sistem** berfungsi penuh (buka sistem, status, deskripsi). Pengalih tampilan "Universe | Daftar" memakai **`role="tablist"`** (dua `tab`, panah kiri/kanan, roving tabindex; **bukan** `aria-pressed`) dan selalu terlihat; pada mode Universe Daftar Sistem tetap tampil sebagai rail/drawer (S16), tidak tersembunyi. Preferensi disimpan di `localStorage` (non-sensitif). |
+| Keyboard | Kanvas **tidak** menjadi tab-stop; kanvas diberi `role="img"` + `aria-label="Visualisasi 3D sistem Anda. Gunakan Daftar Sistem untuk membuka sistem."`. Semua interaksi lewat Daftar: Tab/Shift+Tab antar item; Enter/Spasi memilih (membuka panel detail & menyorot node di scene); Esc menutup panel; fokus kembali ke item. **Tidak ada pan kamera dengan panah** (dihapus dari v0.3; panah dipakai untuk navigasi daftar/tab). Kamera hanya dapat digerakkan lewat seret/cubit (OrbitControls) dan tombol Reset/zoom +/-, dan otomatis memfokus ke item terpilih. |
 | Gestur | Seret-putar dan cubit-zoom (OrbitControls) bukan satu-satunya cara; tersedia tombol "Reset tampilan" (target >= 44 px) dan zoom +/-. (SC 2.5.1) |
 | Reduced motion | `prefers-reduced-motion: reduce` -> orbit berhenti pada `initialAngle`, bintang/sparkle statis, tanpa `animate-ping`, panel detail memakai fade singkat tanpa geser, transisi kamera dimatikan; Daftar menjadi tampilan awal. |
 | Jeda | Tombol "Jeda animasi" / "Putar animasi" (SC 2.2.2) untuk animasi >5 detik pada pengguna tanpa reduced-motion; keadaan disimpan. |
 | Kedip | Tidak ada kedipan >3 kali/detik (SC 2.3.1); `ping` hanya pulsa lambat. |
 | Fokus visual | Item Daftar terpilih menyorot node (cincin + label) — sorotan tidak hanya warna. |
 | Kontras | Label node 3D (HTML overlay) memakai `text-primary` pada latar kaca; node di scene bersifat dekoratif karena ada padanan teks. |
-| Tanpa WebGL / performa | Deteksi dan fallback ke Daftar dengan pesan; kanvas dimuat lazy. |
+| Presedensi tampilan awal | Urutan: (1) `prefers-reduced-motion: reduce` -> Daftar; (2) WebGL tidak tersedia -> Daftar; (3) preferensi tersimpan (`localStorage`); (4) breakpoint (< lg Daftar, >= lg Universe). Hanya menentukan tampilan **awal**; pengguna selalu dapat berpindah lewat tab. |
+| Probe WebGL | Sebelum memasang `<Canvas>`: probe konteks WebGL pada canvas sementara (`failIfMajorPerformanceCaveat: true`); gagal -> Daftar + pesan "Tampilan 3D tidak tersedia di perangkat ini." Chunk three.js tidak diunduh bila probe gagal. |
+| `webglcontextlost` | Pada event: `preventDefault()`, hentikan render, tampil pesan "Tampilan 3D terhenti" dan **beralih ke Daftar** otomatis dengan tombol "Muat ulang 3D"; pada `webglcontextrestored` atau tombol itu, pasang ulang kanvas. Pilihan/fokus daftar dipertahankan. |
+| PerformanceMonitor (drei) | `onDecline` bila < 30 fps selama 3 detik -> turunkan `dpr` ke 1 dan kurangi Stars/Sparkles; bila masih menurun 3 detik berikutnya -> tawarkan Daftar (banner non-modal "Tampilan 3D berat di perangkat ini. [Beralih ke Daftar]"; bukan paksaan). |
+| `frameloop` | `frameloop="demand"` saat tab tersembunyi (`document.hidden`) atau pengguna menekan Jeda; `invalidate()` pada pilihan, hover, atau perubahan kamera. Animasi orbit berhenti saat demand. |
 | Pembaca layar | Pengumuman `aria-live="polite"` saat pilihan berubah ("Distribution Management System dipilih. Tombol Buka sistem tersedia."). |
 
 ### 7.2 Daftar periksa
@@ -1364,7 +1495,7 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 | # | UF | Layar | Pemeriksaan | Status |
 |---|---|---|---|---|
 | 1 | UF-01 | S01, S02 | Nomor `EBP-YYYYMMDD-NNNN`, tanpa halaman status, respons identik, anti-bot, batas laju — sejalan | Selesai |
-| 2 | UF-02 | S03, S04 | Konfirmasi atomik, referensi unik, penolakan catatan — sejalan; status **Dibatalkan** dipakai UI (UF-26) tetapi belum ada di PRD (R-08) | Terbuka (R-08) |
+| 2 | UF-02 | S03, S04 | Konfirmasi atomik, referensi unik, penolakan catatan — sejalan; status **Dibatalkan** resmi (PRD v1.2, ST-01 v0.3) | Selesai (v0.3) |
 | 3 | UF-03 | S26 | Tampilan awal sama, akun lama login, kirim ulang publik seragam — sejalan | Selesai |
 | 4 | UF-04/05 | S17, S18 | Prorata, perpanjangan ganda ditolak, kedaluwarsa pesanan — sejalan. UF-04/05 tidak menyebut pembatalan pesanan di langkahnya (hanya UF-26): UI menaruh tombol di S17 | Selesai |
 | 5 | UF-06 | S20 | Cabang aktif/dihapus/tertunda/aktivasi ulang (FR-018) — sejalan | Selesai |
@@ -1372,22 +1503,22 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 | 7 | UF-09/28 | S21 | Batal aktif saat hanya baca, kirim ulang ditolak, slot tetap 1 — sejalan dengan FR-010 | Selesai |
 | 8 | UF-10 | S22 | Penugasan otomatis tak dapat diubah per baris (UF-29) — sejalan | Selesai |
 | 9 | UF-11/12 | S23, S19 | Dampak hapus, slot 5->4, aktifkan kembali dengan pilih penugasan saat kirim — sejalan | Selesai |
-| 10 | UF-13/29 | S23 | Dialog cabut memilih penugasan baru: UI mengizinkan kosong; UF-29 langkah 3 menandai ini terbuka (T-18 flow) | Terbuka (R-05) |
-| 11 | UF-29 | S22, S24 | Kode role "Super Admin" katalog dihapus (penugasan otomatis jadi "perlu ditinjau"?) tidak punya perilaku UI karena flow juga membiarkannya terbuka | Terbuka |
+| 10 | UF-13/29 | S23 | Dialog cabut memilih penugasan baru: UI mengizinkan kosong; UF-13/UF-29 v0.3 menyatakan dialog boleh dikosongkan | Selesai (v0.3) |
+| 11 | UF-29 | S22, S24 | Kode role "Super Admin" katalog dihapus (penugasan otomatis jadi "perlu ditinjau"?) UF-22/UF-29 v0.3: kode "Super Admin" wajib ada di katalog, sehingga penugasan otomatis tidak pernah "perlu ditinjau"; tidak perlu perilaku UI | Selesai (v0.3) |
 | 12 | UF-14 | S10–S14, 3.0 | Idle warning 2 menit, pemilih tenant dengan pembeda, MFA wajib — sejalan | Selesai |
-| 13 | UF-15 | S15 | Kanal kredensial "di sistem, mekanisme ADR S5" bertentangan dengan asumsi UI (halaman login EBP); alur Super Admin tanpa MFA di login-sistem (FR-023d) tidak dijabarkan di UF-15 | Terbuka (R-03) |
+| 13 | UF-15 | S15 | Kanal kredensial kini halaman login EBP dengan password+MFA diketik ulang (UF-15 v0.3) — sejalan. **Sisa:** UF-15 langkah 4 hanya "menerapkan MFA"; pendaftaran MFA bagi Super Admin yang belum punya MFA saat login via sistem belum dijabarkan (S15 mengasumsikan diarahkan ke S11 di EBP) | Selesai di sisi UI (v0.4: 3.0.2 — redirect S11 lalu kembali ke S15); UF-15 perlu menjabarkan hal yang sama |
 | 14 | UF-16/17 | S27–S29, S33 | Reset seragam, ubah email, FR-044 di profil — sejalan | Selesai |
-| 15 | UF-17/UF-27 | S29, S13 | Layar "wajib ganti password" pasca-pemulihan tanpa token belum didefinisikan | Terbuka (R-10) |
+| 15 | UF-17/UF-27 | S29, S13 | UF-27 v0.3 langkah 4: sesi terbatas (ganti password lalu daftar ulang MFA) — sejalan dengan S13 | Selesai (v0.3) |
 | 16 | UF-18 | 3.0.1, S16, S17 | Hitungan hari kalender, tombol perpanjang S saja — sejalan | Selesai |
-| 17 | UF-19 | S32 | Daftar izin/ditolak sejalan dengan tabel S32; **UF-19 mengizinkan "batalkan pesanan tertunda" tetapi PRD FR-010 tidak menyebutnya** | Terbuka (R-07) |
+| 17 | UF-19 | S32 | Daftar izin/ditolak sejalan dengan tabel S32; UF-19 v0.3 mengizinkan "batalkan pesanan tertunda" (status Dibatalkan) — sejalan dengan S17/S32 | Selesai (v0.3) |
 | 18 | UF-20 | S07 | Email persis, seluruh akun, alasan, respons netral — sejalan | Selesai |
 | 19 | UF-27 | S07 Tab B, S13 | "Pulihkan akun dan/atau MFA" diterapkan sebagai dua kotak pada S07; MFA reset untuk akun Aktif — sejalan (draf awal UI membatasi Tab B pada akun nonaktif; sudah diperbaiki) | Selesai |
 | 20 | UF-21/30 | S24, S05 | Super Admin hanya melihat status; Admin teknis tanpa UI; antrian gagal -> "Hubungi Admin teknis EBP" — sejalan | Selesai |
-| 21 | UF-22 | S22, S24 | "Perlu ditinjau" ditampilkan sebagai lencana + tautan Tinjau; UF-22 tidak menetapkan **kanal notifikasi** ke Super Admin (email vs banner) | Terbuka (R-12) |
+| 21 | UF-22 | S22, S24 | "Perlu ditinjau" ditampilkan sebagai lencana + tautan Tinjau; UF-22 v0.3: notifikasi ke semua Super Admin lewat lencana di daftar pengguna + email — sejalan dengan S19 | Selesai (v0.3) |
 | 22 | UF-23 | S05 | Harga hanya untuk pengajuan baru — sejalan | Selesai |
 | 23 | UF-24/26 | S17, S19, S31 | Paginasi 25/halaman tanpa ekspor; Dibatalkan — sejalan | Selesai |
 | 24 | UF-25 | — | Tanpa UI (Admin teknis); UI hanya menerima nama/deskripsi Bahasa Indonesia dari registrasi | Selesai |
-| 25 | UF-20 / UF-13 | S23, S19 | Tenant sementara tanpa Super Admin (FR-045): flow mencatat pengecualian, UI tidak punya pesan untuk pengguna (R-12) | Terbuka (R-12) |
+| 25 | UF-20 / UF-13 | S23, S19 | Tenant sementara tanpa Super Admin (FR-045): flow mencatat pengecualian, UF-20 v0.3 menambah banner "tenant tanpa Super Admin" untuk pengguna tenant — sejalan dengan banner di 3.0 | Selesai (v0.3) |
 
 **Cacat flow yang ditemukan (untuk arsitek/koordinator; SYSTEM-FLOW tidak diubah):**
 1. UF-15 langkah 2 membiarkan kanal kredensial terbuka; perlu keputusan ADR agar password tidak diketik di halaman sistem (R-03).
@@ -1395,6 +1526,25 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 3. UF-29 langkah 3 dan failure path (role "Super Admin" katalog dihapus) tetap terbuka; membuat UI S23/S22 bersandar pada asumsi (R-05).
 4. UF-27 tidak mendefinisikan mekanisme "wajib ganti password" pasca-pemulihan (R-10) dan kanal kontak/SOP verifikasi identitas (R-09).
 5. UF-22 tidak menetapkan kanal notifikasi "perlu ditinjau" (R-12).
+
+### 9.5 Review Gate S4 oleh frontend-engineer (v0.3: PASS WITH CHANGES) — resolusi v0.4
+| # | Butir review | Status | Diterapkan di |
+|---|---|---|---|
+| 1 | BLOCKER: daftar tersembunyi di Universe; fokus dicuri | Selesai | S16 (rail/drawer terlihat, cincin fokus, memilih tidak memindahkan fokus), 7.1 |
+| 2 | `setCenterId` pada pilihan; anggaran performa (fps, Stars, Sparkles, DPR) | Selesai | S16 (pilihan hanya fokus kamera + sorot; anggaran) |
+| 3 | PerformanceMonitor, probe WebGL, context lost, frameloop demand, presedensi tampilan awal | Selesai | 7.1, §6 |
+| 4 | Matriks status auth/route guard, allow-list return-to, Super Admin tanpa MFA via sistem (baris 13) | Selesai | 3.0.2; §9.4 baris 13 tertutup |
+| 5 | Batasan build (three.js hanya Beranda, anggaran bundel; bentuk build di ADR S5) | Selesai | §6 Batasan build |
+| 6 | Timer idle/12 jam dari stempel server, definisi aktivitas, BroadcastChannel, sumber nilai tunggal | Selesai | 3.0.3, 3.0 (baris idle) |
+| 7 | Token formatter lokal; contoh tidak konsisten diperbaiki | Selesai | 5.6, contoh S03/S17/S21/S24/S29/S30/S31 |
+| 8 | Pemetaan Tailwind, danger-text/solid, token banner, fontSize, larangan `text-[10px]` | Selesai | 5.7 |
+| 9 | Asumsi field API ditandai | Selesai | 3.0.6, S12, S13, S22, S24 |
+| 10 | Sumber kontak Operator diputuskan di S5 | Selesai | S13, 3.0.6 |
+| 11 | Pola validasi tunggal S25/S28 | Selesai | 3.0.5, S25, S28 |
+| 12 | Inventaris komponen lengkap (termasuk QR sebagai dependensi baru) | Selesai | 5.4 |
+| 13 | Satu perilaku `aria-disabled`; banner tidak terpotong (200%/SC 1.4.12); sticky non-aktif di viewport pendek | Selesai | S32, 3.0.1 |
+| 14 | tablist vs aria-pressed; pan panah dihapus; deep-link tab pakai query | Selesai | 7.1, S19 |
+| 15 | Polling status lisensi 60 detik, termasuk saat pindah tenant | Selesai | 3.0.4 |
 
 ## 10. Serah Terima
 - **frontend-engineer**: wireframe (3), token & komponen (5), aturan responsif (6), perilaku scene 3D (7.1; `ERP_NODE` dihapus, pusat = inti EBP); token file perlu review bersama sebelum penerapan.
@@ -1407,5 +1557,6 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-09 | ui-ux-designer | Draf awal dari PRD-0001 v1.0; SYSTEM-FLOW belum tersedia. |
-| 0.3 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.2: R-03..R-12 Selesai (S15 halaman login EBP per sistem dengan password+MFA diketik ulang; S13 kontak dari konfigurasi + sesi terbatas ganti password; S23 cabut Super Admin boleh kosong; S29 pesan ubah email seragam dan login gagal + IP tampil; S17/S32 pembatalan pesanan saat hanya baca, status Dibatalkan resmi; banner tenant tanpa Super Admin di 3.0 dan 4.2). Terbuka tersisa: T-17, T-18. |
+| 0.4 | 2026-12-09 | ui-ux-designer | Menanggapi Gate S4 review frontend-engineer (PASS WITH CHANGES), 15 butir Selesai (§9.5): daftar sistem terlihat di Universe + pilihan tanpa pindah fokus/tanpa `setCenterId` + anggaran performa (S16); fallback WebGL/PerformanceMonitor/frameloop/presedensi (7.1, §6); matriks route guard + allow-list + Super Admin tanpa MFA via sistem (3.0.2, menutup §9.4 baris 13); timer sesi stempel server + BroadcastChannel (3.0.3); polling lisensi 60 dtk (3.0.4); pola validasi password (3.0.5); asumsi field API (3.0.6); token format lokal (5.6); pemetaan Tailwind/fontSize/lint (5.7); inventaris komponen lengkap (5.4); satu perilaku aria-disabled, banner anti-terpotong, sticky bersyarat (S32, 3.0.1); tablist + deep-link query (7.1, S19); batasan build (§6). |
+| 0.3 | 2026-12-09 | ui-ux-designer | (Re-check §9.4 terhadap SYSTEM-FLOW v0.3: baris 2, 10, 11, 15, 17, 21, 25 Selesai; baris 13 tetap Terbuka hanya untuk pendaftaran MFA saat login-sistem di UF-15; tanpa kenaikan versi.) Selaras PRD v1.2: R-03..R-12 Selesai (S15 halaman login EBP per sistem dengan password+MFA diketik ulang; S13 kontak dari konfigurasi + sesi terbatas ganti password; S23 cabut Super Admin boleh kosong; S29 pesan ubah email seragam dan login gagal + IP tampil; S17/S32 pembatalan pesanan saat hanya baca, status Dibatalkan resmi; banner tenant tanpa Super Admin di 3.0 dan 4.2). Terbuka tersisa: T-17, T-18. |
 | 0.2 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.1 (FR-015..019, FR-044..049, FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis) dan keputusan user: S07 nonaktifkan/pulihkan akun & MFA (email persis, seluruh akun); jalur MFA hilang (S13); kirim ulang aktivasi publik (S26); hanya baca: batal diizinkan, kirim ulang ditolak (S21, S32); dialog cabut Super Admin (S23); batalkan pesanan (S17); aktivitas akun pindah ke Profil (S29, S30); paginasi tanpa ekspor dan pembeda tenant (S14, S19, S31); pusat 3D netral (S16); peringatan idle (3.0); Admin teknis tanpa UI di M1; §7 ke WCAG 2.2; §8 traceability FR-015..019/044..049; §9 menjadi tabel resolusi + Review S3 terhadap SYSTEM-FLOW v0.2. |
