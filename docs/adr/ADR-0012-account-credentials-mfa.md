@@ -47,7 +47,8 @@ Password min. 12 karakter, ditolak bila bocor, hash adaptif (NFR-002). MFA TOTP 
 Menggantikan butir "Pemulihan oleh Operator (FR-045)" di atas:
 1. **Pemrakarsa** (Operator) memverifikasi identitas di luar aplikasi (SOP S7), mengisi `identityVerified` + catatan; status `recovery_cooling`.
 2. **Password lama langsung tidak berlaku** dan semua sesi dihapus (epoch++); akun tidak dapat login selama proses.
-3. **Tautan pengaturan password hanya dikirim ke kotak surat yang terdaftar di akun** — Operator tidak pernah mengetik atau mengubah alamat tujuan; tidak ada kata sandi sementara.
+3. **Tautan pengaturan password hanya dikirim ke kotak surat yang terdaftar di akun** — Operator tidak pernah mengetik atau mengubah alamat tujuan; tidak ada kata sandi sementara. **Tautan dikirim setelah masa tunggu berakhir** (PRD v1.3 FR-045), bukan saat dimulai.
+3a. **Pemulihan MFA saja pada akun yang masih `active`** memakai **pengamanan FR-045 yang sama**: masa tunggu ≥ 24 j, pemberitahuan + tautan batalkan ke pemilik dan semua Super Admin, Operator kedua untuk akun Super Admin, dan tautan hanya dikirim setelah masa tunggu berakhir (tanpa jalur pintas karena akun tidak `disabled`).
 4. **Masa tunggu ≥ 24 jam** sejak persetujuan lengkap sebelum tautan dikirim.
 5. **Pemberitahuan + tautan batalkan** (P-16) ke alamat terdaftar **dan semua Super Admin** di semua tenant akun itu pada saat dimulai dan saat tautan dikirim; pembatalan menghentikan proses.
 6. **Operator kedua** (berbeda) wajib menyetujui bila akun adalah Super Admin di ≥ 1 tenant (`requiresSecondApproval`); masa tunggu 24 jam dimulai setelah persetujuan kedua.
