@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005, area Security) |
 | Related | PRD FR-022, FR-023, FR-026, §4 (tanpa SSO), §7.6 "arah untuk ADR S5", NFR-003, NFR-004; SYSTEM-FLOW SD-03; UI-UX S15, §3.0.2; ADR-0006, ADR-0008, ADR-0012 |

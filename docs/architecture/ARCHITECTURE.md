@@ -6,7 +6,7 @@
 | Version | 0.3 (verifikasi ulang S5; resolusi di [S5-REVIEW](S5-REVIEW.md) §4–§5) |
 | Author | system-architect |
 | Reviewers | security-engineer, devops-engineer, backend-engineer, frontend-engineer, database-engineer |
-| Status | Draft |
+| Status | Approved — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Approval | [APR-0005](../approvals/APR-0005.md) — Pending (area Architecture/Security) |
 | Inputs | [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002/0003), [SYSTEM-FLOW v0.3](../flows/SYSTEM-FLOW.md) (APR-0003), [UI-UX v0.4](../design/UI-UX.md) (APR-0004); konteks perusahaan (read-only): DMS ADR-0001..0004/ARCHITECTURE/SECURITY-PLAN, Asset_Tracker `02-architecture.md` (RLS), Main_Dashboard `src` |
 | Kontrak API | [API-SPEC v0.1.0](../api/API-SPEC.md) — §7 kandidat beku Gate S5 |

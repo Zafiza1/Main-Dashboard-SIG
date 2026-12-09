@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)); OD-5 **diputuskan** (escrow kertas offline) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect; persetujuan manusia: APR-0005 |
 | Related | PRD NFR-007, NFR-008, NFR-012; ADR-0008, ADR-0012, ADR-0013, ADR-0019; S5-REVIEW SEC-6, SEC-11, SEC-14, OPS-2, OPS-3, OPS-4 |

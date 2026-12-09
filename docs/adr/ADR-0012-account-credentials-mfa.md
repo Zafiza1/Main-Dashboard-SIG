@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005, area Security) |
 | Related | PRD FR-020, FR-024, FR-025, FR-026, FR-045, NFR-002, NFR-004; UI-UX S11–S13, S28; ADR-0004, ADR-0006 |

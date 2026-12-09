@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Version | v0.3.0 (verifikasi ulang S5 selesai; lihat [S5-REVIEW](../architecture/S5-REVIEW.md) §4–§5) |
-| Status | Draft — **§7 (kontrak integrasi) adalah kandidat BEKU** pada Gate S5; perubahan sesudahnya wajib ADR + pemberitahuan ke konsumen (agents/system-architect/AGENT.md) |
+| Status | Approved — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Base URL | Portal/Console: `https://portal.<domain>/api/v1` · Operator: `https://ops.<domain>/api/v1` · Integrasi mesin: `https://int.<domain>/integration/v1` |
 | Owner | system-architect |
 | Inputs | PRD-0001 v1.2, SYSTEM-FLOW v0.3, UI-UX v0.4, [ARCHITECTURE](../architecture/ARCHITECTURE.md) v0.1, ADR-0001..0018 |

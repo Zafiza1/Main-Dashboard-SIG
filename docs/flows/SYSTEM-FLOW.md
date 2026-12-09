@@ -6,7 +6,7 @@
 | Version | 0.4 |
 | Author | system-architect |
 | Inputs | [PRD-0001 v1.3](../requirements/PRD-0001.md) (APR-0002 + klarifikasi §7.6; v1.3 menunggu APR-0005), [API-SPEC](../api/API-SPEC.md) (nama endpoint), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
-| Status | Change entry v0.4 menunggu approval (APR-0005); v0.3 Approved — [APR-0003](../approvals/APR-0003.md) (2026-12-09) |
+| Status | Approved — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 
 ## 0. Konvensi dan Batasan Dokumen
 - Dokumen ini hanya menjelaskan **alur**: siapa/komponen mana melakukan apa, urutan, data yang berpindah, batas transaksi, dan penanganan gagal. Tidak ada pilihan tech stack, skema DB, atau bentuk endpoint.

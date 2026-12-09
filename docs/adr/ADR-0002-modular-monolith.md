@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005) |
 | Related | ADR-0001, ADR-0003, ADR-0007, DMS ADR-0002; PRD NFR-011, NFR-019, NFR-020 |

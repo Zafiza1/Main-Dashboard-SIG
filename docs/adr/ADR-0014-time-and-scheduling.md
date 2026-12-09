@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005) |
 | Related | PRD §7.0, FR-002, FR-004, FR-007, FR-008, FR-010, FR-012, FR-016, FR-035, NFR-014; SYSTEM-FLOW CR-05 |

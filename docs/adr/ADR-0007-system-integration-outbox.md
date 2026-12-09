@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005) |
 | Related | PRD FR-046, FR-050, FR-051, FR-052, FR-053, FR-054, NFR-020, NFR-021; SYSTEM-FLOW UF-21, UF-22, SD-05, SD-06, ST-05; DMS ADR-0003; ADR-0006, ADR-0008, ADR-0013 |

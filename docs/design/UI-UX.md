@@ -6,7 +6,7 @@
 | Version | 0.5 |
 | Author | ui-ux-designer |
 | Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002; v1.1: FR-015..019, FR-044..049; v1.2: resolusi R-03..R-12, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
-| Status | Approved |
+| Status | Approved — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Approval | [APR-0004](../approvals/APR-0004.md) — Approved with conditions (2026-12-09) |
 | Note | Tidak ada alat Figma/MagicPath dan proyek zero-cost; wireframe disajikan sebagai markdown terstruktur + ASCII (mengikuti preseden `DMS/docs/design/UI-UX.md`). Konversi ke Figma bila akses alat diberikan. Perubahan v0.2 tercatat di §11; hasil silang-periksa UF ada di §9.2. |
 

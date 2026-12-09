@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)) |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect (persetujuan manusia: APR-0005) |
 | Related | PRD FR-014, NFR-006, NFR-009, NFR-016; UI-UX §2.2, §3.0.2, §6 "Batasan build", §7.1; ADR-0006 |

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (menunggu [APR-0005](../approvals/APR-0005.md)); **provisioning menunggu approval Cost terpisah** |
+| Status | Accepted — [APR-0005](../approvals/APR-0005.md) (2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | system-architect; keputusan pemilik: OD-1 (sslip.io), OD-2 (Google Cloud), OD-4 (diterima), OD-7 (email saja), OD-9, OD-10 (lanjut GCP berbayar dengan approval Cost sebelum trial berakhir); persetujuan manusia: APR-0005 + approval Cost |
 | Related | PRD NFR-008, NFR-011, NFR-012, NFR-019; ADR-0009, ADR-0010, ADR-0013, ADR-0020; S5-REVIEW OPS-1, OPS-4, OPS-8, OPS-9, OPS-10 |
