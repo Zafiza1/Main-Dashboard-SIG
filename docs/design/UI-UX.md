@@ -6,8 +6,8 @@
 | Version | 0.4 |
 | Author | ui-ux-designer |
 | Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002; v1.1: FR-015..019, FR-044..049; v1.2: resolusi R-03..R-12, perubahan FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis EBP), [SYSTEM-FLOW](../flows/SYSTEM-FLOW.md) (commit a8ee47b; arsitek sedang memperbarui ke v0.2), [Project Brief](../brief/PROJECT-BRIEF-EBP-LICENSING.md), UI portal yang ada (`company_project/Main_Dashboard/src`, read-only) |
-| Status | Draft |
-| Approval | Pending — Gate S4 (UX = approval area) |
+| Status | Approved |
+| Approval | [APR-0004](../approvals/APR-0004.md) — Approved with conditions (2026-12-09) |
 | Note | Tidak ada alat Figma/MagicPath dan proyek zero-cost; wireframe disajikan sebagai markdown terstruktur + ASCII (mengikuti preseden `DMS/docs/design/UI-UX.md`). Konversi ke Figma bila akses alat diberikan. Perubahan v0.2 tercatat di §11; hasil silang-periksa UF ada di §9.2. |
 
 Konvensi dokumen: kode peran pada rute — **P** publik (tanpa login), **O** Operator EBP, **S** Super Admin tenant terpilih, **W** pengguna web non-Super Admin, **A** = S + W (semua akun yang sudah login dan punya keanggotaan aktif di tenant terpilih), **Akun** = akun login tanpa syarat keanggotaan tenant. Contoh tanggal memakai lisensi 2027-01-01 s/d 2027-12-31 seperti PRD §9. Harga di wireframe adalah **placeholder** (OQ-01 belum dijawab).
@@ -1562,3 +1562,4 @@ Silang-periksa layar terhadap UF di SYSTEM-FLOW v0.2 (SYSTEM-FLOW **tidak diubah
 | 0.3 | 2026-12-09 | ui-ux-designer | (Re-check §9.4 terhadap SYSTEM-FLOW v0.3: baris 2, 10, 11, 15, 17, 21, 25 Selesai; baris 13 tetap Terbuka hanya untuk pendaftaran MFA saat login-sistem di UF-15; tanpa kenaikan versi.) Selaras PRD v1.2: R-03..R-12 Selesai (S15 halaman login EBP per sistem dengan password+MFA diketik ulang; S13 kontak dari konfigurasi + sesi terbatas ganti password; S23 cabut Super Admin boleh kosong; S29 pesan ubah email seragam dan login gagal + IP tampil; S17/S32 pembatalan pesanan saat hanya baca, status Dibatalkan resmi; banner tenant tanpa Super Admin di 3.0 dan 4.2). Terbuka tersisa: T-17, T-18. |
 | 0.2 | 2026-12-09 | ui-ux-designer | Selaras PRD v1.1 (FR-015..019, FR-044..049, FR-010/011/023/051/053, NFR-016 = WCAG 2.2 AA, persona Admin teknis) dan keputusan user: S07 nonaktifkan/pulihkan akun & MFA (email persis, seluruh akun); jalur MFA hilang (S13); kirim ulang aktivasi publik (S26); hanya baca: batal diizinkan, kirim ulang ditolak (S21, S32); dialog cabut Super Admin (S23); batalkan pesanan (S17); aktivitas akun pindah ke Profil (S29, S30); paginasi tanpa ekspor dan pembeda tenant (S14, S19, S31); pusat 3D netral (S16); peringatan idle (3.0); Admin teknis tanpa UI di M1; §7 ke WCAG 2.2; §8 traceability FR-015..019/044..049; §9 menjadi tabel resolusi + Review S3 terhadap SYSTEM-FLOW v0.2. |
 | 0.4a | 2026-12-09 | product-analyst (koordinator) | Sisa catatan minor verifikasi frontend: DPR mobile di §6 merujuk S16; penentuan host Portal vs Operator dicatat untuk ADR S5. Verifikasi frontend-engineer atas v0.4: **PASS**. |
+| approved | 2026-12-09 | ui-ux-designer | Gate S4 disetujui (APR-0004) |

@@ -6,7 +6,7 @@
 | Version | 0.3 |
 | Author | system-architect |
 | Inputs | [PRD-0001 v1.2](../requirements/PRD-0001.md) (APR-0002 + klarifikasi §7.6), [Brief v1.0](../brief/PROJECT-BRIEF-EBP-LICENSING.md) (APR-0001), [PRD-0001-VALIDATION](../requirements/PRD-0001-VALIDATION.md). SRS: belum ada. |
-| Status | Draft |
+| Status | Approved — [APR-0003](../approvals/APR-0003.md) (2026-12-09) |
 
 ## 0. Konvensi dan Batasan Dokumen
 - Dokumen ini hanya menjelaskan **alur**: siapa/komponen mana melakukan apa, urutan, data yang berpindah, batas transaksi, dan penanganan gagal. Tidak ada pilihan tech stack, skema DB, atau bentuk endpoint.
@@ -1242,3 +1242,4 @@ Tidak ada temuan terbuka pada v0.3.
 | 0.2 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.1 (§7.6 FR-015..019, FR-044..049; perubahan FR-010/011/023/031/051/052/053, NFR-021, persona Admin teknis EBP). Asumsi S3 diganti aturan PRD. UF baru UF-26..UF-30 (batal/kedaluwarsa pesanan, pemulihan akun & MFA, kirim ulang undangan, penugasan otomatis Super Admin, operasi Admin teknis); UF-01/03/04/05/09/12/13/14/15/17/19/20/21/22/24/25 disesuaikan. UC-36..UC-42. Diagram baru AD-10 (penonaktifan/pemulihan akun), ST-06 (status akun), alur kirim ulang undangan (di AD-03); ST-01 + "Dibatalkan"; SD-01/03/04/06/07/08 disesuaikan. Traceability 57 FR. §8 menjadi tabel resolusi: T-01..T-16 selesai, T-17..T-19 terbuka. |
 | 0.3 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.2: UF-15/SD-03 (kredensial diketik di halaman login EBP setelah pengalihan, selalu diulang + MFA, tanpa pakai ulang sesi), UF-19/26 (batal pesanan saat hanya baca, "Dibatalkan" resmi), UF-20/UF-27 (banner tenant tanpa Super Admin; sesi terbatas ganti password lalu daftar ulang MFA), UF-22 (kode "Super Admin" wajib di katalog; lencana + email ke semua Super Admin), UF-28/29 (kirim ulang aktivasi ulang mengikuti FR-018; dialog cabut Super Admin boleh kosong). T-17..T-19 Selesai; tidak ada temuan terbuka. |
 | 0.3a | 2026-12-09 | system-architect | UF-15/SD-03: akun wajib MFA yang belum mendaftar MFA diarahkan ke pendaftaran MFA di EBP, lalu kembali ke halaman login EBP sistem itu dan verifikasi dilanjutkan tanpa pakai ulang sesi. |
+| approved | 2026-12-09 | system-architect | Gate S3 disetujui (APR-0003) |
