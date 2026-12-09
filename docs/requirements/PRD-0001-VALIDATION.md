@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.4 |
+| Artifact | [PRD-0001](PRD-0001.md) v0.1 → v0.5 |
 | Skill | `skills/product/requirement-validation` |
 | Date | 2026-12-09 |
 | Author (PRD) | product-analyst |
@@ -98,4 +98,4 @@
 | FR-039/040 wording, FR-053 boundary, traceability, ordering, FR-063 row (QA 7–9, Arch 4) | Fixed |
 
 ## 7. Result
-**Ready for approval once OQ-10 and OQ-11 are answered.** All blockers from v0.1 are resolved and confirmed by the three reviewers; all v0.3 re-review findings are addressed in v0.4. If the user's answers to OQ-10/11 differ from the provisional text, only FR-010 changes and no further review is needed beyond a QA check of its scenarios.
+**PASSED — ready for APR-0002.** OQ-10 and OQ-11 were answered as in the provisional text (v0.5), so FR-010 kept its wording; scenarios for both were added. All blockers from v0.1 are resolved and confirmed by the three reviewers; all v0.3 re-review findings are addressed in v0.4. If the user's answers to OQ-10/11 differ from the provisional text, only FR-010 changes and no further review is needed beyond a QA check of its scenarios.
