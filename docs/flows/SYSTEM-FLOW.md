@@ -265,7 +265,7 @@ Legenda kegagalan umum: "ditolak" = UI dan API sama-sama ditolak tanpa perubahan
   1. Portal mengarahkan **hanya** ke URL login sistem yang terdaftar (tidak ada parameter tujuan bebas) (FR-022).
   2. Halaman login sistem **mengalihkan** pengguna ke **halaman login yang dihosting EBP**; email + password diketik di halaman EBP, bukan di sistem (arah S5; bentuk teknis tetap ADR S5). Kredensial **selalu dimasukkan ulang beserta MFA** (bila wajib); sesi portal tidak dipakai ulang.
   3. Sistem meminta/menerima verifikasi dari EBP dengan kredensial mesin sistem (FR-054). EBP **satu-satunya** yang menerima dan memverifikasi password; sistem tidak pernah melihat, menyimpan, men-hash, atau mencatat password (FR-023a).
-  4. EBP menerapkan batas laju bersama portal (NFR-003), lalu **menerapkan MFA** bagi akun yang wajib MFA sehingga MFA tidak dapat dilewati lewat login sistem (FR-023d).
+  4. EBP menerapkan batas laju bersama portal (NFR-003), lalu **menerapkan MFA** bagi akun yang wajib MFA sehingga MFA tidak dapat dilewati lewat login sistem (FR-023d). Bila akun wajib MFA (mis. Super Admin) **belum mendaftar MFA**, EBP mengarahkan ke **pendaftaran MFA di EBP**; setelah selesai, alur kembali ke halaman login EBP milik sistem itu dan verifikasi dilanjutkan, tanpa memakai ulang sesi.
   5. EBP mencari tenant dengan keanggotaan aktif, tenant aktif/hanya baca, dan penugasan aktif di sistem ini. 0 → "tidak memiliki akses"; 1 → lanjut; >1 → **pilih tenant di EBP**, hanya tenant yang relevan, daftar tidak tampil sebelum kredensial valid.
   6. Hasil verifikasi memuat tepat satu tenant dan satu penugasan (role), berumur singkat (≤5 menit, sekali pakai bila memakai token; mekanisme ditetapkan ADR S5). Sistem menerima klaim tenant hanya dari EBP dan hanya bila terdaftar untuk tenant itu.
   7. Sistem membuat sesi terikat (akun, tenant, sistem); pindah tenant di sistem butuh verifikasi ulang EBP (SD-03).
@@ -954,6 +954,11 @@ sequenceDiagram
       V-->>U: gagal seragam, audit, tanpa daftar tenant
     else benar
       opt akun wajib MFA (FR-023d, tidak dapat dilewati)
+        alt MFA belum didaftarkan
+          V-->>U: arahkan ke pendaftaran MFA di EBP
+          U->>V: daftar TOTP + simpan kode pemulihan
+          V-->>U: kembali ke halaman login EBP sistem ini, verifikasi dilanjutkan tanpa pakai ulang sesi
+        end
         V-->>U: minta TOTP
         U->>V: kode
       end
@@ -1236,3 +1241,4 @@ Tidak ada temuan terbuka pada v0.3.
 | 0.1 | 2026-12-09 | system-architect | Draft awal dari PRD-0001 v1.0: 25 UF, 35 UC, 23 diagram, 16 temuan. |
 | 0.2 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.1 (§7.6 FR-015..019, FR-044..049; perubahan FR-010/011/023/031/051/052/053, NFR-021, persona Admin teknis EBP). Asumsi S3 diganti aturan PRD. UF baru UF-26..UF-30 (batal/kedaluwarsa pesanan, pemulihan akun & MFA, kirim ulang undangan, penugasan otomatis Super Admin, operasi Admin teknis); UF-01/03/04/05/09/12/13/14/15/17/19/20/21/22/24/25 disesuaikan. UC-36..UC-42. Diagram baru AD-10 (penonaktifan/pemulihan akun), ST-06 (status akun), alur kirim ulang undangan (di AD-03); ST-01 + "Dibatalkan"; SD-01/03/04/06/07/08 disesuaikan. Traceability 57 FR. §8 menjadi tabel resolusi: T-01..T-16 selesai, T-17..T-19 terbuka. |
 | 0.3 | 2026-12-09 | system-architect | Selaras PRD-0001 v1.2: UF-15/SD-03 (kredensial diketik di halaman login EBP setelah pengalihan, selalu diulang + MFA, tanpa pakai ulang sesi), UF-19/26 (batal pesanan saat hanya baca, "Dibatalkan" resmi), UF-20/UF-27 (banner tenant tanpa Super Admin; sesi terbatas ganti password lalu daftar ulang MFA), UF-22 (kode "Super Admin" wajib di katalog; lencana + email ke semua Super Admin), UF-28/29 (kirim ulang aktivasi ulang mengikuti FR-018; dialog cabut Super Admin boleh kosong). T-17..T-19 Selesai; tidak ada temuan terbuka. |
+| 0.3a | 2026-12-09 | system-architect | UF-15/SD-03: akun wajib MFA yang belum mendaftar MFA diarahkan ke pendaftaran MFA di EBP, lalu kembali ke halaman login EBP sistem itu dan verifikasi dilanjutkan tanpa pakai ulang sesi. |
