@@ -2,11 +2,12 @@ import {
   Box,
   Boxes,
   Container,
-  Cpu,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
 export type NodeShape =
+  | "coin"
   | "box"
   | "icosahedron"
   | "octahedron"
@@ -28,6 +29,8 @@ export interface SystemNode {
   shape: NodeShape;
   size: number;
   status: string;
+  /** Where "enter" goes. Unset while the system is not linked (mockup). */
+  url?: string;
   orbitRadius: number;
   orbitSquash: number;
   orbitSpeed: number;
@@ -43,10 +46,10 @@ export const ERP_NODE: SystemNode = {
   description:
     "Core enterprise resource planning system developed in-house by PT Surya Inti Gas, powering finance, procurement, sales, and operations.",
   category: "Core System",
-  icon: Cpu,
+  icon: Box,
   color: "#38BDF8",
-  shape: "icosahedron",
-  size: 1.35,
+  shape: "coin",
+  size: 0.5,
   status: "Operational",
   orbitRadius: 0,
   orbitSquash: 1,
@@ -64,15 +67,15 @@ export const SYSTEMS: SystemNode[] = [
     description:
       "Manage warehouse operations, inventory movements, storage locations, and stock monitoring.",
     category: "Operations",
-    icon: Box,
-    color: "#38BDF8",
-    shape: "box",
-    size: 0.46,
+    icon: Warehouse,
+    color: "#F59E0B",
+    shape: "coin",
+    size: 0.5,
     status: "Available",
-    orbitRadius: 5.4,
-    orbitSquash: 0.6,
-    orbitSpeed: 0.1,
-    orbitInclination: 0.35,
+    orbitRadius: 4.6,
+    orbitSquash: 0.28,
+    orbitSpeed: 0.08,
+    orbitInclination: 0.15,
     orbitRotation: 0.3,
     initialAngle: 0.4,
   },
@@ -85,13 +88,13 @@ export const SYSTEMS: SystemNode[] = [
     category: "Asset",
     icon: Boxes,
     color: "#34D399",
-    shape: "icosahedron",
-    size: 0.48,
+    shape: "coin",
+    size: 0.5,
     status: "Available",
-    orbitRadius: 7.6,
-    orbitSquash: 0.62,
-    orbitSpeed: -0.085,
-    orbitInclination: -0.42,
+    orbitRadius: 6.6,
+    orbitSquash: 0.3,
+    orbitSpeed: -0.07,
+    orbitInclination: -0.18,
     orbitRotation: 2.4,
     initialAngle: 2.6,
   },
@@ -104,13 +107,13 @@ export const SYSTEMS: SystemNode[] = [
     category: "Logistics",
     icon: Container,
     color: "#A78BFA",
-    shape: "capsule",
-    size: 0.46,
+    shape: "coin",
+    size: 0.5,
     status: "Available",
-    orbitRadius: 9.8,
-    orbitSquash: 0.56,
-    orbitSpeed: 0.07,
-    orbitInclination: 0.48,
+    orbitRadius: 8.6,
+    orbitSquash: 0.26,
+    orbitSpeed: 0.06,
+    orbitInclination: 0.2,
     orbitRotation: 4.4,
     initialAngle: 4.6,
   },
