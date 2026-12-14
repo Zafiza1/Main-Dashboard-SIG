@@ -17,7 +17,7 @@ export default function BottomInformation() {
         transition={{ delay: 0.9, duration: 1 }}
         className="text-center text-[10px] tracking-wide text-slate-600 sm:text-[11px]"
       >
-        Drag to rotate · Scroll to zoom · Select a system to explore
+        Scroll to zoom · Drag to move · Click to open · Double-click to enter
       </motion.p>
     </div>
   );

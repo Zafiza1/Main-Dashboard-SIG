@@ -10,7 +10,7 @@ body,
 
 body {
   margin: 0;
-  background-color: #04070f;
+  background-color: #000000;
   color: #e2e8f0;
   font-family: "Inter", system-ui, -apple-system, sans-serif;
   overflow: hidden;
@@ -26,11 +26,38 @@ body {
   color: #f0f9ff;
 }
 
-.universe-bg {
+/* Smartwatch-style launcher */
+.watch-bg {
   background:
-    radial-gradient(ellipse 80% 60% at 50% 42%, rgba(14, 42, 84, 0.55) 0%, rgba(8, 20, 44, 0.35) 45%, rgba(4, 7, 15, 0) 75%),
-    radial-gradient(ellipse 120% 90% at 50% 110%, rgba(10, 30, 70, 0.5) 0%, rgba(4, 7, 15, 0) 60%),
-    linear-gradient(180deg, #050a18 0%, #04070f 55%, #03060d 100%);
+    radial-gradient(ellipse 60% 55% at 50% 50%, rgba(30, 58, 110, 0.22), transparent 70%),
+    #000000;
+}
+
+.watch-bubble {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.45), transparent 42%),
+    radial-gradient(circle at 50% 50%, var(--c), color-mix(in srgb, var(--c) 55%, #000) 100%);
+  box-shadow:
+    inset 0 -6px 14px rgba(0, 0, 0, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.25),
+    0 10px 28px color-mix(in srgb, var(--c) 35%, transparent);
+}
+
+.watch-cell:hover,
+.watch-cell:focus-within {
+  z-index: 5;
+}
+
+/* Hovering or focusing a shrunken edge icon still shows its name. */
+.watch-cell:hover .watch-label,
+.watch-cell:focus-within .watch-label {
+  opacity: 1 !important;
+}
+
+.watch-bubble:focus-visible {
+  box-shadow:
+    0 0 0 3px #000,
+    0 0 0 6px #ffffff;
 }
 
 .glass {
@@ -41,8 +68,4 @@ body {
   box-shadow:
     0 8px 32px rgba(2, 6, 18, 0.55),
     inset 0 1px 0 rgba(148, 197, 255, 0.08);
-}
-
-.text-glow {
-  text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
 }

@@ -2,6 +2,7 @@ import {
   Box,
   Boxes,
   Container,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +29,8 @@ export interface SystemNode {
   shape: NodeShape;
   size: number;
   status: string;
+  /** Where "enter" goes. Unset while the system is not linked (mockup). */
+  url?: string;
   orbitRadius: number;
   orbitSquash: number;
   orbitSpeed: number;
@@ -64,8 +67,8 @@ export const SYSTEMS: SystemNode[] = [
     description:
       "Manage warehouse operations, inventory movements, storage locations, and stock monitoring.",
     category: "Operations",
-    icon: Box,
-    color: "#38BDF8",
+    icon: Warehouse,
+    color: "#F59E0B",
     shape: "coin",
     size: 0.5,
     status: "Available",

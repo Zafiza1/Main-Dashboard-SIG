@@ -1,34 +1,54 @@
-import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight, Star, X } from "lucide-react";
 import type { SystemNode } from "../data/systems";
 
 interface Props {
   node: SystemNode | null;
+  isFavorite: boolean;
+  onToggleFavorite: (id: string) => void;
+  onLaunch: (id: string) => void;
   onClose: () => void;
 }
 
-export default function SystemDetailPanel({ node, onClose }: Props) {
-  const [launched, setLaunched] = useState(false);
-
+export default function SystemDetailPanel({
+  node,
+  isFavorite,
+  onToggleFavorite,
+  onLaunch,
+  onClose,
+}: Props) {
   return (
     <AnimatePresence>
       {node && (
         <motion.aside
           key={node.id}
+          aria-label={`${node.name} details`}
           initial={{ opacity: 0, x: 40 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 40 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="glass absolute bottom-4 left-4 right-4 z-30 rounded-2xl p-5 sm:bottom-auto sm:left-auto sm:right-8 sm:top-1/2 sm:w-[340px] sm:-translate-y-1/2 sm:rounded-2xl sm:p-6"
         >
-          <button
-            onClick={onClose}
-            aria-label="Close panel"
-            className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white/5 hover:text-slate-200"
-          >
-            <X size={16} />
-          </button>
+          <div className="absolute right-3 top-3 flex items-center gap-1">
+            <button
+              onClick={() => onToggleFavorite(node.id)}
+              aria-label={isFavorite ? "Remove from favourites" : "Add to favourites"}
+              aria-pressed={isFavorite}
+              title={isFavorite ? "Remove from favourites" : "Add to favourites"}
+              className={`rounded-lg p-1.5 transition-colors hover:bg-white/5 ${
+                isFavorite ? "text-amber-400" : "text-slate-500 hover:text-amber-300"
+              }`}
+            >
+              <Star size={16} className={isFavorite ? "fill-amber-400" : ""} />
+            </button>
+            <button
+              onClick={onClose}
+              aria-label="Close panel"
+              className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white/5 hover:text-slate-200"
+            >
+              <X size={16} />
+            </button>
+          </div>
 
           <div className="flex items-center gap-3.5">
             <span
@@ -42,7 +62,7 @@ export default function SystemDetailPanel({ node, onClose }: Props) {
             >
               <node.icon size={22} strokeWidth={1.8} />
             </span>
-            <div className="min-w-0 pr-6">
+            <div className="min-w-0 pr-16">
               <h2 className="font-display text-[15px] font-semibold leading-snug text-slate-100">
                 {node.name}
               </h2>
@@ -73,28 +93,22 @@ export default function SystemDetailPanel({ node, onClose }: Props) {
           </div>
 
           <button
-            onClick={() => setLaunched(true)}
+            onClick={() => onLaunch(node.id)}
             className="group mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[13px] font-semibold text-[#04121f] transition-all"
             style={{
               background: `linear-gradient(135deg, ${node.color}, ${node.color}cc)`,
               boxShadow: `0 4px 20px ${node.color}40`,
             }}
           >
-            {launched ? "Opening…" : "Open System"}
+            Open System
             <ArrowUpRight
               size={15}
-              className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
             />
           </button>
-          {launched && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="mt-2.5 text-center text-[10px] text-slate-500"
-            >
-              Demo only — no real system is linked yet.
-            </motion.p>
-          )}
+          <p className="mt-2.5 text-center text-[10px] text-slate-500">
+            Tip: double-click the icon to enter directly
+          </p>
         </motion.aside>
       )}
     </AnimatePresence>
